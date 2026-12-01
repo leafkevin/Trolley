@@ -133,13 +133,13 @@ public class CreateVisitor : SqlVisitor, ICreateVisitor
                         }
                     }
                     this.FromSql = $"({this.FieldsBuilder}) VALUES ({this.ValuesBuilder})";
+                    this.ValuesBuilder.Clear();
                 }
                 var tableName = this.GetTableName(tableSegment);
                 if (this.IsReturnIdentity && (this.UpdateBuilder != null || this.OutputSql != null))
                     throw new NotSupportedException("返回Identity，不支持同时Returning操作");
-                this.FromSql = $"{this.BuildHeadSql()} {tableName} {this.FromSql}";
+                this.FromSql = $"INSERT INTO {tableName} {this.FromSql}";
                 this.FieldsBuilder.Clear();
-                this.ValuesBuilder.Clear();
                 this.FieldsBuilder.Append(this.FromSql);
 
                 if (this.UpdateBuilder != null)

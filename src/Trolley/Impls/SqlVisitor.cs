@@ -1772,7 +1772,7 @@ public class SqlVisitor : ISqlVisitor
     }
     public void AddSharedQueryObjs(IQueryVisitor refQueryVisitor)
     {
-        if (refQueryVisitor.SharedQueryObjs.Count == 0)
+        if (refQueryVisitor.SharedQueryObjs == null || refQueryVisitor.SharedQueryObjs.Count == 0)
             return;
         foreach (var queryObj in refQueryVisitor.SharedQueryObjs)
         {

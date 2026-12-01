@@ -318,19 +318,8 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
 
         int index = 0;
         var builder = new StringBuilder("(");
-        var entityMapper = this.Tables[0].Mapper;
-        foreach (var readerField in this.ReaderFields)
-        {
-            //Union后，如果没有select语句时，通常实体类型或是select分组对象
-            var memberName = readerField.TargetMember.Name;
-            if (!entityMapper.TryGetMemberMap(memberName, out var memberMapper)
-                || memberMapper.IsIgnore || memberMapper.IsIgnoreInsert
-                || memberMapper.IsNavigation || memberMapper.IsAutoIncrement || memberMapper.IsRowVersion)
-                continue;
-            if (index > 0) builder.Append(',');
-            builder.Append($"{this.OrmProvider.GetFieldName(memberMapper.FieldName)}");
-            index++;
-        }
+        var entityMapper = this.EntityMapProvider.GetEntityMap(entityType);
+        this.AddCommandSelectFieldsSql(entityMapper, builder, this.ReaderFields);
         builder.AppendLine(")");
         if (this.SharedQueryObjs != null && this.SharedQueryObjs.Count > 0)
         {
@@ -347,12 +336,11 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
                     isRecursive = true;
                 index++;
             }
-
-            builder.Append(fieldSql);
             if (isRecursive)
                 builder.Insert(0, "WITH RECURSIVE ");
             else builder.Insert(0, "WITH ");
             builder.AppendLine();
+            builder.Insert(0, fieldSql);
         }
 
         string sql = null;
@@ -646,15 +634,7 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
         int index = 0;
         foreach (var readerField in readerFields)
         {
-            if (readerField.FieldType == ReaderFieldType.Field)
-            {
-                if (readerField.IsDeferredFields)
-                    throw new NotSupportedException($"CTE表不支持延迟字段，Field: {readerField.TargetMember.Name}");
-                if (index > 0) builder.Append(',');
-                builder.Append(this.OrmProvider.GetFieldName(readerField.TargetMember.Name));
-                index++;
-            }
-            else
+            if (readerField.FieldType == ReaderFieldType.Entity)
             {
                 foreach (var childReaderField in readerField.Fields)
                 {
@@ -662,6 +642,14 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
                     builder.Append(this.OrmProvider.GetFieldName(childReaderField.TargetMember.Name));
                     index++;
                 }
+            }
+            else
+            {
+                if (readerField.IsDeferredFields)
+                    throw new NotSupportedException($"CTE表不支持延迟字段，Field: {readerField.TargetMember.Name}");
+                if (index > 0) builder.Append(',');
+                builder.Append(this.OrmProvider.GetFieldName(readerField.TargetMember.Name));
+                index++;
             }
         }
         builder.AppendLine(") AS ");
@@ -1430,7 +1418,9 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
     {
         if (this.ReaderFields != null && this.ReaderFields.Count > 0)
             return;
-        this.Select(defaultExpr);
+        if (this.Tables.Count == 1)
+            this.ReaderFields = this.FlattenTableFields(this.Tables[0]);
+        else this.Select(defaultExpr);
     }
     public virtual void SelectRaw(Type targetType, string rawFields, string aggFunc = null)
     {
@@ -2247,6 +2237,26 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
             }
         }
     }
+    public virtual void AddCommandSelectFieldsSql(EntityMap entityMapper, StringBuilder builder, ReusableList<ReaderField> readerFields)
+    {
+        int index = 0;
+        foreach (var readerField in readerFields)
+        {
+            if (index > 0) builder.Append(',');
+            if (readerField.FieldType == ReaderFieldType.Entity)
+                this.AddCommandSelectFieldsSql(entityMapper, builder, readerField.Fields);
+            else
+            {
+                var memberName = readerField.TargetMember.Name;
+                if (!entityMapper.TryGetMemberMap(memberName, out var memberMapper)
+                    || memberMapper.IsIgnore || memberMapper.IsIgnoreInsert
+                    || memberMapper.IsNavigation || memberMapper.IsAutoIncrement || memberMapper.IsRowVersion)
+                    continue;
+                builder.Append($"{this.OrmProvider.GetFieldName(memberMapper.FieldName)}");
+            }
+            index++;
+        }
+    }
     public virtual void AddVisitedFieldsSqlWithoutAlias(StringBuilder builder, ReaderField readerField, string suffix = null)
     {
         switch (readerField.FieldType)
@@ -2387,6 +2397,7 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
         this.ReaderFields.Save();
         this.ReaderFields.ForEach(f => f.Save());
         this.SharedQueryObjs?.Save();
+        if (this.IsCteQuery) this.Clear();
         this.savedSql = this.BuildSql(false, out _, out _);
         this.hasSavePoint = true;
         this.cloned = this.MemberwiseClone() as QueryVisitor;
