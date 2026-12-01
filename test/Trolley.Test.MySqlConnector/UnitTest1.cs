@@ -782,7 +782,7 @@ public class UnitTest1 : UnitTestBase
     public async Task Insert_Select_From_SubQuery()
     {
         var repository = this.dbFactory.Create();
-        var ordersQuery = repository.From<OrderDetail>()
+        using var ordersQuery = repository.From<OrderDetail>()
             .GroupBy(f => f.OrderId)
             .Select((x, f) => new
             {
@@ -810,7 +810,9 @@ WITH `orders`(`Id`,`TenantId`,`OrderNo`,`BuyerId`,`SellerId`,`BuyerSource`,`Prod
 SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),1,NOW(),1,NOW(),1 FROM `sys_order_detail` a GROUP BY a.`OrderId`
 )
 SELECT a.`Id`,a.`TenantId`,a.`OrderNo`,a.`BuyerId`,a.`SellerId`,a.`BuyerSource`,a.`ProductCount`,a.`TotalAmount`,a.`IsEnabled`,a.`CreatedAt`,a.`CreatedBy`,a.`UpdatedAt`,a.`UpdatedBy` FROM `orders` a", sql);
-        var orderIds = ordersQuery.Select(f => f.Id).ToList();
+        
+        var orderIds = await repository.FromQuery(ordersQuery)
+            .Select(f => f.Id).ToListAsync();
         await repository.BeginTransactionAsync();
         repository.DeleteByIds<Order>(orderIds);
         var result = await repository.FromQuery(ordersQuery)
@@ -862,7 +864,9 @@ SELECT a.`Id`,a.`TenantId`,a.`OrderNo`,a.`BuyerId`,a.`SellerId`,a.`BuyerSource`,
             .Distinct()
             .ToCreate<Order>()
             .ToSql(out parameters);
-        Assert.AreEqual("INSERT INTO `sys_order` (`Id`,`TenantId`,`OrderNo`,`BuyerId`,`SellerId`,`BuyerSource`,`ProductCount`,`TotalAmount`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) SELECT DISTINCT b.`Id`,b.`TenantId`,b.`OrderNo`,b.`BuyerId`,b.`SellerId`,b.`BuyerSource`,b.`ProductCount`,b.`TotalAmount`,b.`IsEnabled`,b.`CreatedAt`,b.`CreatedBy`,b.`UpdatedAt`,b.`UpdatedBy` FROM (SELECT b.`OrderId` AS `Id`,'1' AS `TenantId`,CONCAT('ON-',b.`OrderId`) AS `OrderNo`,1 AS `BuyerId`,1 AS `SellerId`,'Taobao' AS `BuyerSource`,2 AS `ProductCount`,IFNULL(SUM(b.`Amount`),0) AS `TotalAmount`,1 AS `IsEnabled`,NOW() AS `CreatedAt`,1 AS `CreatedBy`,NOW() AS `UpdatedAt`,1 AS `UpdatedBy` FROM `sys_order_detail` b GROUP BY b.`OrderId` UNION\r\nSELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,IFNULL(SUM(a.`Amount`),0),1,NOW(),1,NOW(),1 FROM `sys_order_detail` a GROUP BY a.`OrderId`) b WHERE CHAR_LENGTH(b.`OrderNo`)>3 AND b.`BuyerId`>0 ORDER BY b.`Id`", sql);
+        Assert.AreEqual(@"INSERT INTO `sys_order` (`Id`,`TenantId`,`OrderNo`,`BuyerId`,`SellerId`,`BuyerSource`,`ProductCount`,`TotalAmount`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`)
+SELECT DISTINCT a.`Id`,a.`TenantId`,a.`OrderNo`,a.`BuyerId`,a.`SellerId`,a.`BuyerSource`,a.`ProductCount`,a.`TotalAmount`,a.`IsEnabled`,a.`CreatedAt`,a.`CreatedBy`,a.`UpdatedAt`,a.`UpdatedBy` FROM (SELECT a.`OrderId` AS `Id`,'1' AS `TenantId`,CONCAT('ON-',a.`OrderId`) AS `OrderNo`,1 AS `BuyerId`,1 AS `SellerId`,'Taobao' AS `BuyerSource`,2 AS `ProductCount`,SUM(a.`Amount`) AS `TotalAmount`,1 AS `IsEnabled`,NOW() AS `CreatedAt`,1 AS `CreatedBy`,NOW() AS `UpdatedAt`,1 AS `UpdatedBy` FROM `sys_order_detail` a GROUP BY a.`OrderId` UNION
+SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),1,NOW(),1,NOW(),1 FROM `sys_order_detail` a GROUP BY a.`OrderId`) a WHERE CHAR_LENGTH(a.`OrderNo`)>3 AND a.`BuyerId`>0 ORDER BY a.`Id`", sql);
         await repository.BeginTransactionAsync();
         repository.DeleteByIds<Order>(orderIds);
         result = await repository.From<OrderDetail>()
@@ -975,7 +979,8 @@ SELECT a.`Id`,a.`TenantId`,a.`OrderNo`,a.`BuyerId`,a.`SellerId`,a.`BuyerSource`,
             })
             .Returning<OrderInfo>("`BuyerId`,`TotalAmount`")
             .ToSql(out var parameters);
-        Assert.AreEqual("INSERT INTO `sys_order` (`Id`,`TenantId`,`OrderNo`,`BuyerId`,`SellerId`,`BuyerSource`,`ProductCount`,`TotalAmount`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) SELECT b.`OrderId` AS `Id`,'1' AS `TenantId`,CONCAT('ON-',b.`OrderId`) AS `OrderNo`,1 AS `BuyerId`,1 AS `SellerId`,'Taobao' AS `BuyerSource`,2 AS `ProductCount`,IFNULL(SUM(b.`Amount`),0) AS `TotalAmount`,1 AS `IsEnabled`,NOW() AS `CreatedAt`,1 AS `CreatedBy`,NOW() AS `UpdatedAt`,1 AS `UpdatedBy` FROM `sys_order_detail` b WHERE CHAR_LENGTH(b.`Id`)<10 GROUP BY b.`OrderId` ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+VALUES(`TotalAmount`) RETURNING `BuyerId`,`TotalAmount`", sql);
+        Assert.AreEqual(@"INSERT INTO `sys_order` (`Id`,`TenantId`,`OrderNo`,`BuyerId`,`SellerId`,`BuyerSource`,`ProductCount`,`TotalAmount`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`)
+SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),1,NOW(),1,NOW(),1 FROM `sys_order_detail` a WHERE CHAR_LENGTH(a.`Id`)<10 GROUP BY a.`OrderId` ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+VALUES(`TotalAmount`) RETURNING `BuyerId`,`TotalAmount`", sql);
         await repository.BeginTransactionAsync();
         repository.Delete<Order>(f => f.Id.Length < 10);
         var result = await repository.From<OrderDetail>()

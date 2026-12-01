@@ -224,7 +224,7 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
 
         //多分表场景只要没有Limit语句，不添加OrderBy语句，也不添加Offset语句
         //多分表场景有Limit语句，没有Offset语句，正常添加OrderBy语句
-        if (hasOrderBy && (!this.IsManyShardingTables || this.limit.HasValue))
+        if (hasOrderBy && !this.IsManyShardingTables)
         {
             builder.Clear();
             //当有多分表时，有排序，Select字段中，没有完全的排序字段，则需要补全所有排序字段
@@ -339,8 +339,10 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
             if (isRecursive)
                 builder.Insert(0, "WITH RECURSIVE ");
             else builder.Insert(0, "WITH ");
-            builder.AppendLine();
-            builder.Insert(0, fieldSql);
+            var cteSql = builder.ToString();
+            builder.Clear();
+            builder.Append(fieldSql);
+            builder.AppendLine(cteSql);
         }
 
         string sql = null;
@@ -425,7 +427,7 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
 
         //多分表场景只要没有Limit语句，不添加OrderBy语句，也不添加Offset语句
         //多分表场景有Limit语句，没有Offset语句，正常添加OrderBy语句
-        if (hasOrderBy && this.limit.HasValue)
+        if (hasOrderBy)
         {
             builder.Clear();
             //当有多分表时，有排序，Select字段中，没有完全的排序字段，则需要补全所有排序字段

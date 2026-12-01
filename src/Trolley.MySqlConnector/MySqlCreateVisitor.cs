@@ -102,13 +102,39 @@ public class MySqlCreateVisitor : CreateVisitor
                     this.FromSql = $"({this.FieldsBuilder}) VALUES ({this.ValuesBuilder})";
                     this.ValuesBuilder.Clear();
                 }
+                else
+                {
+                    if (this.deferredSegments != null && this.deferredSegments.Count > 0)
+                    {
+                        foreach (var deferredSegment in this.deferredSegments)
+                        {
+                            switch (deferredSegment.Type)
+                            {
+                                case "SetObject":
+                                    this.VisitSetObject(deferredSegment.Value);
+                                    break;
+                                case "SetObjectExpr":
+                                    this.VisitSetObjectExpr(deferredSegment.Value);
+                                    break;
+                                case "SetField":
+                                    this.VisitSetField(deferredSegment.Value);
+                                    break;
+                                case "SetFieldExpr":
+                                    this.VisitSetFieldExpr(deferredSegment.Value);
+                                    break;
+                                case "SetFieldExprs":
+                                    this.VisitSetFieldExprs(deferredSegment.Value);
+                                    break;
+                            }
+                        }
+                    }
+                }
                 var tableName = this.GetTableName(tableSegment);
                 if (this.IsReturnIdentity && (this.UpdateBuilder != null || this.OutputSql != null))
                     throw new NotSupportedException("返回Identity，不支持同时Returning操作");
                 this.FromSql = $"{this.BuildHeadSql()} {tableName} {this.FromSql}";
                 this.FieldsBuilder.Clear();
-                this.FieldsBuilder.Append(this.FromSql);
-
+                this.FieldsBuilder.Append(this.FromSql);                
                 if (this.UpdateBuilder != null)
                     this.FieldsBuilder.Append(this.UpdateBuilder.ToString());
 

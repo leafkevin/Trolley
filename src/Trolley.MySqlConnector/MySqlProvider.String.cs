@@ -37,7 +37,7 @@ partial class MySqlProvider
                     if (targetSegment.IsValue)
                         return targetSegment.Change(((string)targetSegment.Value).Length);
 
-                    return targetSegment.Change($"CHAR_LENGTH({targetSegment.Value})", SqlType.MethodCall);
+                    return targetSegment.Change($"CHAR_LENGTH({visitor.WrapSql(targetSegment)})", SqlType.MethodCall);
                 });
                 result = true;
                 break;

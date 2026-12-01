@@ -1757,7 +1757,7 @@ public class SqlVisitor : ISqlVisitor
             }
         }
         sql = queryVisitor.BuildSql(false, out _, out readerFields);
-        this.AddSharedQueryObjs(queryVisitor);
+        //this.AddSharedQueryObjs(queryVisitor);
         return (TableType.FromQuery, sql, readerFields);
     }
     public bool AddSharedQueryObjs(IQuery refQueryObj)
@@ -1969,6 +1969,9 @@ public class SqlVisitor : ISqlVisitor
         //有union操作的visitor，都是新New的，前面只有一个表
         this.Tables[0].Body = $"({this.UnionSql})";
         this.Tables[0].TableType = TableType.FromQuery;
+        this.Tables[0].Fields = this.ReaderFields;
+        this.InitUseQueryReaderFields(this.Tables[0], this.ReaderFields);
+        this.Tables[0].Mapper = null;
         this.UnionSql = null;
         this.ReaderFields = null;
     }
