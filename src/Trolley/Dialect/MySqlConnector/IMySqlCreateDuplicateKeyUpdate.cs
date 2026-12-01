@@ -9,7 +9,7 @@ public interface IMySqlCreateDuplicateKeyUpdate : IIdentitiedCreated
     /// <summary>
     /// 使用别名，有些MySql，MariaDb版本不支持
     /// <code>
-    /// .OnDuplicateKeyUpdate().UseAlias().Set(f =&gt; new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
+    /// .OnDuplicateKeyUpdate().UseAlias().Set(f =&gt; new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
     /// SQL: INSERT INTO ... VALUES ( ... ) AS newRow ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+newRow.TotalAmount
     /// </code>
     /// </summary>
@@ -69,7 +69,7 @@ public interface IMySqlBulkCreateDuplicateKeyUpdate : ICreated
     /// <summary>
     /// 使用别名，有些MySql，MariaDb版本不支持
     /// <code>
-    /// .OnDuplicateKeyUpdate().UseAlias().Set(f =&gt; new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
+    /// .OnDuplicateKeyUpdate().UseAlias().Set(f =&gt; new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
     /// SQL: INSERT INTO ... VALUES ( ... ) AS newRow ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+newRow.TotalAmount
     /// </code>
     /// </summary>
@@ -130,7 +130,7 @@ public interface IMySqlCreateDuplicateKeyUpdate<TEntity> : IMySqlCreateDuplicate
     /// <summary>
     /// 使用别名，有些MySql，MariaDb版本不支持
     /// <code>
-    /// .OnDuplicateKeyUpdate().UseAlias().Set(f =&gt; new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
+    /// .OnDuplicateKeyUpdate().UseAlias().Set(f =&gt; new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
     /// SQL: INSERT INTO ... VALUES ( ... ) AS newRow ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+newRow.TotalAmount
     /// </code>
     /// </summary>
@@ -176,9 +176,9 @@ public interface IMySqlCreateDuplicateKeyUpdate<TEntity> : IMySqlCreateDuplicate
     /// <summary>
     // VALUES多个字段更新，如：
     /// <code>
-    /// 不使用别名 .OnDuplicateKeyUpdate().Set(f =&gt; new { TotalAmount = f.Values(f.TotalAmount) }))
+    /// 不使用别名 .OnDuplicateKeyUpdate().Set(f =&gt; new { TotalAmount = Sql.Values(f.TotalAmount) }))
     /// SQL: INSERT INTO ... VALUES ( ... ) ON DUPLICATE KEY UPDATE `TotalAmount`=VALUES(`TotalAmount`)
-    /// 使用别名 .OnDuplicateKeyUpdate().UseAlias("newRow").Set(f =&gt; new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
+    /// 使用别名 .OnDuplicateKeyUpdate().UseAlias("newRow").Set(f =&gt; new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
     /// SQL: INSERT INTO ... VALUES ( ... ) AS newRow ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+newRow.TotalAmount
     /// </code>
     /// </summary>
@@ -210,7 +210,7 @@ public interface IMySqlCreateDuplicateKeyUpdate<TEntity> : IMySqlCreateDuplicate
     /// <returns>返回更新对象</returns>
     IMySqlCreateDuplicateKeyUpdate<TEntity> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, object fieldValue);
     /// <summary>
-    /// 单个字段更新，如：.Set(f =&gt;> f.Products, f =&gt; f.Values(f.Products)))
+    /// 单个字段更新，如：.Set(f =&gt;> f.Products, f =&gt; Sql.Values(f.Products)))
     /// </summary>
     /// <typeparam name="TField">字段类型</typeparam>
     /// <param name="fieldSelector">字段选择表达式</param>
@@ -218,7 +218,7 @@ public interface IMySqlCreateDuplicateKeyUpdate<TEntity> : IMySqlCreateDuplicate
     /// <returns>返回更新对象</returns>
     IMySqlCreateDuplicateKeyUpdate<TEntity> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, Expression<Func<TEntity, object>> valueGetter);
     /// <summary>
-    /// 单个字段更新，如：.Set(true, f =&gt;> f.Products, f =&gt; f.Values(f.Products)))
+    /// 单个字段更新，如：.Set(true, f =&gt;> f.Products, f =&gt; Sql.Values(f.Products)))
     /// </summary>
     /// <typeparam name="TField">字段类型</typeparam>
     /// <param name="condition">判断条件，为true时生效</param>
@@ -238,7 +238,7 @@ public interface IMySqlBulkCreateDuplicateKeyUpdate<TEntity> : IMySqlBulkCreateD
     /// <summary>
     /// 使用别名，有些MySql，MariaDb版本不支持
     /// <code>
-    /// .OnDuplicateKeyUpdate().UseAlias("newRow").Set(f => new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
+    /// .OnDuplicateKeyUpdate().UseAlias("newRow").Set(f => new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
     /// SQL: INSERT INTO ... VALUES ( ... ) AS newRow ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+newRow.TotalAmount
     /// </code>
     /// </summary>
@@ -283,9 +283,9 @@ public interface IMySqlBulkCreateDuplicateKeyUpdate<TEntity> : IMySqlBulkCreateD
     /// <summary>
     // VALUES多个字段更新，如：
     /// <code>
-    /// 不使用别名 .OnDuplicateKeyUpdate().Set(f => new { TotalAmount = f.Values(f.TotalAmount) }))
+    /// 不使用别名 .OnDuplicateKeyUpdate().Set(f => new { TotalAmount = Sql.Values(f.TotalAmount) }))
     /// SQL: INSERT INTO ... VALUES ( ... ) ON DUPLICATE KEY UPDATE `TotalAmount`=VALUES(`TotalAmount`)
-    /// 使用别名 .OnDuplicateKeyUpdate().UseAlias("newRow").Set(f => new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
+    /// 使用别名 .OnDuplicateKeyUpdate().UseAlias("newRow").Set(f => new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
     /// SQL: INSERT INTO ... VALUES ( ... ) AS newRow ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+newRow.TotalAmount
     /// </code>
     /// </summary>
@@ -317,7 +317,7 @@ public interface IMySqlBulkCreateDuplicateKeyUpdate<TEntity> : IMySqlBulkCreateD
     /// <returns>返回更新对象</returns>
     IMySqlBulkCreateDuplicateKeyUpdate<TEntity> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, object fieldValue);
     /// <summary>
-    /// 单个字段更新，如：.Set(f =&gt;> f.Products, f =&gt; f.Values(f.Products)))
+    /// 单个字段更新，如：.Set(f =&gt;> f.Products, f =&gt; Sql.Values(f.Products)))
     /// </summary>
     /// <typeparam name="TField">字段类型</typeparam>
     /// <param name="fieldSelector">字段选择表达式</param>
@@ -325,7 +325,7 @@ public interface IMySqlBulkCreateDuplicateKeyUpdate<TEntity> : IMySqlBulkCreateD
     /// <returns>返回更新对象</returns>
     IMySqlBulkCreateDuplicateKeyUpdate<TEntity> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, Expression<Func<TEntity, object>> valueGetter);
     /// <summary>
-    /// 单个字段更新，如：.Set(true, f =&gt;> f.Products, f =&gt; f.Values(f.Products)))
+    /// 单个字段更新，如：.Set(true, f =&gt;> f.Products, f =&gt; Sql.Values(f.Products)))
     /// </summary>
     /// <typeparam name="TField">字段类型</typeparam>
     /// <param name="condition">判断条件，为true时生效</param>

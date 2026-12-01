@@ -134,7 +134,7 @@ public class MySqlCreateVisitor : CreateVisitor
                     throw new NotSupportedException("返回Identity，不支持同时Returning操作");
                 this.FromSql = $"{this.BuildHeadSql()} {tableName} {this.FromSql}";
                 this.FieldsBuilder.Clear();
-                this.FieldsBuilder.Append(this.FromSql);                
+                this.FieldsBuilder.Append(this.FromSql);
                 if (this.UpdateBuilder != null)
                     this.FieldsBuilder.Append(this.UpdateBuilder.ToString());
 
@@ -164,11 +164,10 @@ public class MySqlCreateVisitor : CreateVisitor
             Value = (insertObjs, timeoutSeconds)
         });
     }
-    public virtual void Returning(string fieldNames)
+    public virtual void Returning(Type targetType, string fieldNames)
     {
         this.ReaderFields = new();
         this.OutputSql = $" RETURNING {fieldNames}";
-        var entityType = this.Tables[0].EntityType;
         if (fieldNames == "*")
         {
             var entityMapper = this.Tables[0].Mapper;
@@ -192,7 +191,9 @@ public class MySqlCreateVisitor : CreateVisitor
             this.ReaderFields.Add(new ReaderField
             {
                 FieldType = ReaderFieldType.RawSql,
-                Value = fieldNames
+                ReaderType = targetType,
+                Value = fieldNames,
+                IsTarget = true
             });
         }
     }
@@ -361,7 +362,7 @@ public class MySqlCreateVisitor : CreateVisitor
         (var memberMappers, var valueGetters) = this.GetRefMemberMappers(insertObjType, tableSegment.Mapper, firstInsertObj, false);
         return (shardingType, shardingTables, insertObjs, timeoutSeconds, memberMappers, valueGetters);
     }
-    public override string BuildHeadSql()
+    public virtual string BuildHeadSql()
     {
         if (this.IsUseIgnoreInto) return "INSERT IGNORE INTO";
         return "INSERT INTO";

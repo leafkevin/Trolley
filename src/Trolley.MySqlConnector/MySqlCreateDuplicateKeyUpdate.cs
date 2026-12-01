@@ -40,7 +40,7 @@ public class MySqlCreateDuplicateKeyUpdate : MySqlIdentitiedCreated, IMySqlCreat
     }
     public IResultCommand<TResult> Returning<TResult>(string fieldNames)
     {
-        this.dialectVisitor.Returning(fieldNames);
+        this.dialectVisitor.Returning(typeof(TResult), fieldNames);
         return dialectVisitor.OrmProvider.NewResultCreated<TResult>(this.DbContext, this.Visitor);
     }
 }
@@ -82,7 +82,7 @@ public class MySqlBulkCreateDuplicateKeyUpdate : MySqlCreated, IMySqlBulkCreateD
     }
     public IBulkResultCommand<TResult> Returning<TResult>(string fieldNames)
     {
-        this.dialectVisitor.Returning(fieldNames);
+        this.dialectVisitor.Returning(typeof(TResult), fieldNames);
         return dialectVisitor.OrmProvider.NewBulkResultCreated<TResult>(this.DbContext, this.Visitor);
     }
 }

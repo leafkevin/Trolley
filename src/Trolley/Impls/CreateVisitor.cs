@@ -190,7 +190,6 @@ public class CreateVisitor : SqlVisitor, ICreateVisitor
         }
         return this.FromSql;
     }
-    public virtual string BuildHeadSql() => "INSERT INTO";
     public virtual void WithBy(object insertObj)
     {
         this.deferredSegments.Add(new CommandSegment
@@ -280,7 +279,7 @@ public class CreateVisitor : SqlVisitor, ICreateVisitor
         var entityType = tableSegment.EntityType;
         this.FieldsBuilder.Append('(');
 
-        var headSql = $"{this.BuildHeadSql()} ";
+        var headSql = $"INSERT INTO ";
         if (!string.IsNullOrEmpty(tableSegment.TableSchema))
             headSql += this.OrmProvider.GetTableName(tableSegment.TableSchema) + ".";
         List<IDbDataParameter> fixedDbParameters = null;
@@ -378,7 +377,6 @@ public class CreateVisitor : SqlVisitor, ICreateVisitor
             {
                 builder.Append($"{headSql}{this.OrmProvider.GetTableName(tableName)}");
                 builder.Append(fixedFieldsSql);
-                builder.Append(fixedValuesSql);
                 fixedDbParameters.ForEach(f => dbParameters.Add(f));
             };
         }
@@ -388,7 +386,6 @@ public class CreateVisitor : SqlVisitor, ICreateVisitor
             {
                 builder.Append($"{headSql}{this.OrmProvider.GetTableName(tableName)} ");
                 builder.Append(fixedFieldsSql);
-                builder.Append(fixedValuesSql);
             };
         }
         var shardingType = tableSegment.ShardingType;
@@ -760,7 +757,7 @@ public class CreateVisitor : SqlVisitor, ICreateVisitor
     public override SqlSegment VisitNew(SqlSegment sqlSegment)
     {
         //更新场景
-        //.Set(f => new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
+        //.Set(f => new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
         //.Set(f => new { TotalAmount = f.TotalAmount + f.Excluded(f.TotalAmount) })
         //INSERT INTO ... SELECT ... FROM ... 由Query部分单独处理，表达式走QueryVisitor的解析
         if (this.IsUpdate)
@@ -785,7 +782,7 @@ public class CreateVisitor : SqlVisitor, ICreateVisitor
     public override SqlSegment VisitMemberInit(SqlSegment sqlSegment)
     {
         //更新场景
-        //.Set(f => new xxx { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
+        //.Set(f => new xxx { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
         //.Set(f => new xxx { TotalAmount = f.TotalAmount + f.Excluded(f.TotalAmount) })
         //INSERT INTO ... SELECT ... FROM ... 由Query部分单独处理，表达式走QueryVisitor的解析   
         if (this.IsUpdate)

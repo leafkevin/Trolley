@@ -2418,8 +2418,8 @@ public class AllUnitTest : UnitTestBase
                 UpdatedBy = 1
             })
             .OnDuplicateKeyUpdate()
-            .Set(f => new { TotalAmount = f.Values(f.TotalAmount) })
-            .Set(f => f.Products, f => f.Values(f.Products))
+            .Set(f => new { TotalAmount = Sql.Values(f.TotalAmount) })
+            .Set(f => f.Products, f => Sql.Values(f.Products))
             .ToSql(out _);
         Assert.AreEqual("INSERT INTO `sys_order` (`Id`,`TenantId`,`OrderNo`,`TotalAmount`,`BuyerId`,`BuyerSource`,`SellerId`,`Products`,`Disputes`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@OrderNo,@TotalAmount,@BuyerId,@BuyerSource,@SellerId,@Products,@Disputes,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy) ON DUPLICATE KEY UPDATE `TotalAmount`=VALUES(`TotalAmount`),`Products`=VALUES(`Products`)", sql2);
 
@@ -2450,8 +2450,8 @@ public class AllUnitTest : UnitTestBase
             })
             .OnDuplicateKeyUpdate()
             .UseAlias()
-            .Set(f => new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
-            .Set(f => f.Products, f => f.Values(f.Products))
+            .Set(f => new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
+            .Set(f => f.Products, f => Sql.Values(f.Products))
             .ToSql(out _);
         Assert.AreEqual("INSERT INTO `sys_order` (`Id`,`TenantId`,`OrderNo`,`TotalAmount`,`BuyerId`,`BuyerSource`,`SellerId`,`Products`,`Disputes`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@OrderNo,@TotalAmount,@BuyerId,@BuyerSource,@SellerId,@Products,@Disputes,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy) AS newRow ON DUPLICATE KEY UPDATE `TotalAmount`=`TotalAmount`+newRow.`TotalAmount`,`Products`=newRow.`Products`", sql3);
 
@@ -2483,8 +2483,8 @@ public class AllUnitTest : UnitTestBase
                 UpdatedBy = 1
             })
             .OnDuplicateKeyUpdate()
-            .Set(f => new { TotalAmount = f.Values(f.TotalAmount) })
-            .Set(true, f => f.Products, f => f.Values(f.Products))
+            .Set(f => new { TotalAmount = Sql.Values(f.TotalAmount) })
+            .Set(true, f => f.Products, f => Sql.Values(f.Products))
             .ExecuteAsync();
         var order = await repository.QueryByIdAsync<Order>("9");
         await repository.CommitAsync();
@@ -2520,8 +2520,8 @@ public class AllUnitTest : UnitTestBase
                 UpdatedBy = 1
             })
             .OnDuplicateKeyUpdate()
-            .Set(f => new { TotalAmount = f.TotalAmount + f.Values(f.TotalAmount) })
-            .Set(true, f => f.Products, f => f.Values(f.Products))
+            .Set(f => new { TotalAmount = f.TotalAmount + Sql.Values(f.TotalAmount) })
+            .Set(true, f => f.Products, f => Sql.Values(f.Products))
             .ExecuteAsync();
         order = await repository.QueryByIdAsync<Order>("9");
         await repository.CommitAsync();

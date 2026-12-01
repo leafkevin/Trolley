@@ -74,7 +74,7 @@ public static class MySqlExtensions
         public IResultCommand<TResult> Returning<TResult>(string fieldNames)
         {
             var dialectVisitor = instance.Visitor as MySqlCreateVisitor;
-            dialectVisitor.Returning(fieldNames);
+            dialectVisitor.Returning(typeof(TResult), fieldNames);
             return dialectVisitor.OrmProvider.NewResultCreated<TResult>(instance.DbContext, instance.Visitor);
         }
     }
@@ -96,7 +96,7 @@ public static class MySqlExtensions
         public IBulkResultCommand<TResult> Returning<TResult>(string fieldNames)
         {
             var dialectVisitor = instance.Visitor as MySqlCreateVisitor;
-            dialectVisitor.Returning(fieldNames);
+            dialectVisitor.Returning(typeof(TResult), fieldNames);
             return dialectVisitor.OrmProvider.NewBulkResultCreated<TResult>(instance.DbContext, instance.Visitor);
         }
     }
@@ -124,7 +124,7 @@ public static class MySqlExtensions
         public IBulkResultCommand<TResult> Returning<TResult>(string fieldNames)
         {
             var dialectVisitor = instance.Visitor as MySqlCreateVisitor;
-            dialectVisitor.Returning(fieldNames);
+            dialectVisitor.Returning(typeof(TResult), fieldNames);
             return dialectVisitor.OrmProvider.NewBulkResultCreated<TResult>(instance.DbContext, instance.Visitor);
         }
     }

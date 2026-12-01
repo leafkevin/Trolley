@@ -1578,11 +1578,16 @@ public static class RepositoryHelper
                 case ReaderFieldType.RawSql:
                     var myTargetType = targetType;
                     var isEntityType = false;
-                    if (!readerField.IsTarget && readerField.ReaderType.IsEntityType(out _))
+                    if (readerField.IsTarget && readerField.FieldsCount == 0)
+                        readerField.FieldsCount = reader.FieldCount;
+                    if (readerField.ReaderType.IsEntityType(out _))
                     {
                         isEntityType = true;
-                        current = NewBuildInfo(readerField.ReaderType, readerField.TargetMember, parent);
-                        myTargetType = readerField.ReaderType;
+                        if (!readerField.IsTarget)
+                        {
+                            current = NewBuildInfo(readerField.ReaderType, readerField.TargetMember, parent);
+                            myTargetType = readerField.ReaderType;
+                        }
                     }
                     var memberInfos = myTargetType.GetMembers(BindingFlags.Public | BindingFlags.Instance)
                         .Where(f => f.CanWrite).ToList();
@@ -1610,7 +1615,7 @@ public static class RepositoryHelper
                         else if (memberInfo.CanWrite) current.Bindings.Add(Expression.Bind(memberInfo, readerValueExpr));
                         index++;
                     }
-                    if (isEntityType)
+                    if (isEntityType && !readerField.IsTarget)
                     {
                         Expression instanceExpr = null;
                         if (current.IsDefault)
