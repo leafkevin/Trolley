@@ -16,8 +16,8 @@ partial class MySqlProvider
     public override IBulkContinuedCreate<TEntity> NewBulkContinuedCreate<TEntity>(DbContext dbContext, ICreateVisitor visitor)
         => new MySqlBulkContinuedCreate<TEntity>(dbContext, visitor);
 
-    public override IIdentitiedCreated NewIdentitiedCreated(DbContext dbContext, ICreateVisitor visitor)
-        => new MySqlIdentitiedCreated(dbContext, visitor);
+    public override IBulkCreated NewBulkCreated(DbContext dbContext, ICreateVisitor visitor)
+        => new MySqlBulkCreated(dbContext, visitor);
     public override ICreated NewCreated(DbContext dbContext, ICreateVisitor visitor)
         => new MySqlCreated(dbContext, visitor);
 

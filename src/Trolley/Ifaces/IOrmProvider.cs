@@ -139,8 +139,9 @@ public interface IOrmProvider
     IBulkContinuedCreate NewBulkContinuedCreate(DbContext dbContext, ICreateVisitor visitor);
     IBulkContinuedCreate<TEntity> NewBulkContinuedCreate<TEntity>(DbContext dbContext, ICreateVisitor visitor);
 
-    IIdentitiedCreated NewIdentitiedCreated(DbContext dbContext, ICreateVisitor visitor);
     ICreated NewCreated(DbContext dbContext, ICreateVisitor visitor);
+    IBulkCreated NewBulkCreated(DbContext dbContext, ICreateVisitor visitor);
+
     IFromCreate NewFromCreate(DbContext dbContext, ICreateVisitor visitor);
     IFromCreate<TEntity> NewFromCreate<TEntity>(DbContext dbContext, ICreateVisitor visitor);
 

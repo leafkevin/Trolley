@@ -117,7 +117,8 @@ partial class BaseOrmProvider
     public virtual IBulkContinuedCreate NewBulkContinuedCreate(DbContext dbContext, ICreateVisitor visitor) => new BulkContinuedCreate(dbContext, visitor);
     public virtual IBulkContinuedCreate<TEntity> NewBulkContinuedCreate<TEntity>(DbContext dbContext, ICreateVisitor visitor) => new BulkContinuedCreate<TEntity>(dbContext, visitor);
 
-    public virtual IIdentitiedCreated NewIdentitiedCreated(DbContext dbContext, ICreateVisitor visitor) => new IdentitiedCreated(dbContext, visitor);
+
+    public virtual IBulkCreated NewBulkCreated(DbContext dbContext, ICreateVisitor visitor) => new BulkCreated(dbContext, visitor);
     public virtual ICreated NewCreated(DbContext dbContext, ICreateVisitor visitor) => new Created(dbContext, visitor);
     public virtual IFromCreate NewFromCreate(DbContext dbContext, ICreateVisitor visitor) => new FromCreated(dbContext, visitor);
     public virtual IFromCreate<TEntity> NewFromCreate<TEntity>(DbContext dbContext, ICreateVisitor visitor) => new FromCreated<TEntity>(dbContext, visitor);

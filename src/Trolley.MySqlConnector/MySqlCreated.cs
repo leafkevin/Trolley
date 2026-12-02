@@ -234,7 +234,233 @@ public class MySqlCreated : Created
     }
     #endregion
 }
+public class MySqlBulkCreated : BulkCreated
+{
+    protected MySqlCreateVisitor dialectVisitor;
 
+    #region Constructor
+    public MySqlBulkCreated(DbContext dbContext, ICreateVisitor visitor)
+        : base(dbContext, visitor)
+    {
+        this.dialectVisitor = this.Visitor as MySqlCreateVisitor;
+    }
+    #endregion
+
+    #region Execute
+    public override int Execute()
+    {
+        int result = 0;
+        (var isNeedClose, var connection, var command) = this.UseMasterCommand(this.Visitor.Command);
+        var entityType = this.Visitor.Tables[0].EntityType;
+        switch (this.Visitor.ActionMode)
+        {
+            case ActionMode.BulkCopy:
+                {
+                    (var shardingType, var shardingTables, var insertObjs, var timeoutSeconds,
+                        var memberMappers, var valueGetters) = this.dialectVisitor.BuildWithBulkCopy();
+                    var dialectOrmProvider = this.ormProvider as MySqlProvider;
+                    var mySqlConnection = connection.DbConnection as MySqlConnection;
+                    var mySqlTransaction = this.transaction?.DbTransaction as MySqlTransaction;
+                    var bulkCopyObj = new MySqlBulkCopy(mySqlConnection, mySqlTransaction);
+                    if (timeoutSeconds.HasValue)
+                        bulkCopyObj.BulkCopyTimeout = timeoutSeconds.Value;
+
+                    connection.Open();
+                    if (shardingType == ShardingTableType.SplitTables)
+                    {
+                        var tabledInsertObjs = shardingTables as Dictionary<string, List<object>>;
+                        foreach (var tableName in tabledInsertObjs.Keys)
+                        {
+                            using var data = new EnumerableDataReader(tableName, memberMappers, valueGetters);
+                            result += dialectOrmProvider.ExecuteBulkCopy(tableName, bulkCopyObj, connection, this.DbContext, data);
+                        }
+                    }
+                    else
+                    {
+                        var tableName = shardingTables as string;
+                        using var data = new EnumerableDataReader(insertObjs, memberMappers, valueGetters);
+                        result = dialectOrmProvider.ExecuteBulkCopy(tableName, bulkCopyObj, connection, this.DbContext, data);
+                    }
+                    break;
+                }
+            case ActionMode.Bulk:
+                {
+                    (var shardingType, var shardingTables, var insertObjs, var bulkCount, var firstSqlSetter,
+                        var loopSqlSetter, var tailSql, var readerFields) = this.Visitor.BuildWithBulk(command);
+
+                    int index = 0;
+                    var builder = new StringBuilder();
+                    void TabledExecute(string tableName, IEnumerable insertObjs)
+                    {
+                        foreach (var insertObj in insertObjs)
+                        {
+                            loopSqlSetter.Invoke(command.Parameters, builder, this.DbContext, insertObj, index.ToString());
+                            index++;
+                            if (index >= bulkCount)
+                            {
+                                builder.Remove(builder.Length - 1, 1);
+                                if (!string.IsNullOrEmpty(tailSql))
+                                    builder.Append(tailSql);
+                                this.Initialize(command, builder.ToString());
+
+                                result += command.ExecuteNonQuery();
+                                builder.Clear();
+                                command.Parameters.Clear();
+                                firstSqlSetter.Invoke(command.Parameters, builder, tableName);
+                                index = 0;
+                            }
+                        }
+                    }
+                    connection.Open();
+                    if (shardingType == ShardingTableType.SplitTables)
+                    {
+                        var tabledInsertObjs = shardingTables as Dictionary<string, List<object>>;
+                        foreach (var tableName in tabledInsertObjs.Keys)
+                        {
+                            firstSqlSetter.Invoke(command.Parameters, builder, tableName);
+                            var tableParameters = tabledInsertObjs[tableName];
+                            TabledExecute(tableName, tableParameters);
+                        }
+                    }
+                    else
+                    {
+                        var tableName = shardingTables as string;
+                        firstSqlSetter.Invoke(command.Parameters, builder, tableName);
+                        TabledExecute(tableName, insertObjs);
+                    }
+                    if (index > 0)
+                    {
+                        builder.Remove(builder.Length - 1, 1);
+                        if (!string.IsNullOrEmpty(tailSql))
+                            builder.Append(tailSql);
+                        this.Initialize(command, builder.ToString());
+
+                        result += command.ExecuteNonQuery();
+                    }
+                    builder.Clear();
+                    break;
+                }
+            default:
+                this.Initialize(command, this.Visitor.BuildSql(out _));
+                connection.Open();
+                result = command.ExecuteNonQuery();
+                break;
+        }
+
+        command.Dispose();
+        if (isNeedClose) connection.Close();
+        this.Visitor.Dispose();
+        this.Visitor = null;
+        return result;
+    }
+    public override async Task<int> ExecuteAsync(CancellationToken cancellationToken = default)
+    {
+        int result = 0;
+        (var isNeedClose, var connection, var command) = this.UseMasterCommand(this.Visitor.Command);
+        var entityType = this.Visitor.Tables[0].EntityType;
+        switch (this.Visitor.ActionMode)
+        {
+            case ActionMode.BulkCopy:
+                {
+                    (var shardingType, var shardingTables, var insertObjs, var timeoutSeconds,
+                        var memberMappers, var valueGetters) = this.dialectVisitor.BuildWithBulkCopy();
+                    var dialectOrmProvider = this.ormProvider as MySqlProvider;
+                    var mySqlConnection = connection.DbConnection as MySqlConnection;
+                    var mySqlTransaction = this.transaction?.DbTransaction as MySqlTransaction;
+                    var bulkCopyObj = new MySqlBulkCopy(mySqlConnection, mySqlTransaction);
+                    if (timeoutSeconds.HasValue)
+                        bulkCopyObj.BulkCopyTimeout = timeoutSeconds.Value;
+
+                    await connection.OpenAsync(cancellationToken);
+                    if (shardingType == ShardingTableType.SplitTables)
+                    {
+                        var tabledInsertObjs = shardingTables as Dictionary<string, List<object>>;
+                        foreach (var tableName in tabledInsertObjs.Keys)
+                        {
+                            using var data = new EnumerableDataReader(tableName, memberMappers, valueGetters);
+                            result += await dialectOrmProvider.ExecuteBulkCopyAsync(tableName, bulkCopyObj, connection, this.DbContext, data, cancellationToken);
+                        }
+                    }
+                    else
+                    {
+                        var tableName = shardingTables as string;
+                        using var data = new EnumerableDataReader(insertObjs, memberMappers, valueGetters);
+                        result = await dialectOrmProvider.ExecuteBulkCopyAsync(tableName, bulkCopyObj, connection, this.DbContext, data, cancellationToken);
+                    }
+                    break;
+                }
+            case ActionMode.Bulk:
+                {
+                    (var shardingType, var shardingTables, var insertObjs, var bulkCount, var firstSqlSetter,
+                        var loopSqlSetter, var tailSql, var readerFields) = this.Visitor.BuildWithBulk(command);
+
+                    int index = 0;
+                    var builder = new StringBuilder();
+                    async Task TabledExecute(string tableName, IEnumerable insertObjs, CancellationToken cancellationToken)
+                    {
+                        foreach (var insertObj in insertObjs)
+                        {
+                            loopSqlSetter.Invoke(command.Parameters, builder, this.DbContext, insertObj, index.ToString());
+                            index++;
+                            if (index >= bulkCount)
+                            {
+                                builder.Remove(builder.Length - 1, 1);
+                                if (!string.IsNullOrEmpty(tailSql))
+                                    builder.Append(tailSql);
+                                this.Initialize(command, builder.ToString());
+
+                                result += await command.ExecuteNonQueryAsync(cancellationToken);
+                                builder.Clear();
+                                command.Parameters.Clear();
+                                firstSqlSetter.Invoke(command.Parameters, builder, tableName);
+                                index = 0;
+                            }
+                        }
+                    }
+                    await connection.OpenAsync(cancellationToken);
+                    if (shardingType == ShardingTableType.SplitTables)
+                    {
+                        var tabledInsertObjs = shardingTables as Dictionary<string, List<object>>;
+                        foreach (var tableName in tabledInsertObjs.Keys)
+                        {
+                            firstSqlSetter.Invoke(command.Parameters, builder, tableName);
+                            var tableParameters = tabledInsertObjs[tableName];
+                            await TabledExecute(tableName, tableParameters, cancellationToken);
+                        }
+                    }
+                    else
+                    {
+                        var tableName = shardingTables as string;
+                        firstSqlSetter.Invoke(command.Parameters, builder, tableName);
+                        await TabledExecute(tableName, insertObjs, cancellationToken);
+                    }
+                    if (index > 0)
+                    {
+                        builder.Remove(builder.Length - 1, 1);
+                        if (!string.IsNullOrEmpty(tailSql))
+                            builder.Append(tailSql);
+                        this.Initialize(command, builder.ToString());
+
+                        result += await command.ExecuteNonQueryAsync(cancellationToken);
+                    }
+                    builder.Clear();
+                    break;
+                }
+            default:
+                this.Initialize(command, this.Visitor.BuildSql(out _));
+                await connection.OpenAsync(cancellationToken);
+                result = await command.ExecuteNonQueryAsync(cancellationToken);
+                break;
+        }
+
+        await command.DisposeAsync();
+        if (isNeedClose) await connection.CloseAsync();
+        this.Visitor.Dispose();
+        this.Visitor = null;
+        return result;
+    }
+    #endregion
+}
 public class MySqlContinuedCreate : ContinuedCreate
 {
     protected MySqlCreateVisitor dialectVisitor;

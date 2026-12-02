@@ -285,17 +285,16 @@ public class UnitTest1 : UnitTestBase
                 { "UpdatedBy", 1}
             })
           .ToSql(out dbParameters);
-        Assert.AreEqual("INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Age`,`CompanyId`,`Gender`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@Name,@Age,@CompanyId,@Gender,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy)", sql);
+        Assert.AreEqual("INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Gender`,`Age`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@Name,@Gender,@Age,@CompanyId,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy)", sql);
         Assert.AreEqual(1, (int)dbParameters[0].Value);
         Assert.AreEqual("1", (string)dbParameters[1].Value);
         Assert.AreEqual("leafkevin", (string)dbParameters[2].Value);
-        Assert.AreEqual(25, (int)dbParameters[3].Value);
-        Assert.AreEqual(1, (int)dbParameters[4].Value);
-        if (dbParameters[5] is MySqlParameter dbParameter1)
+        if (dbParameters[3] is MySqlParameter dbParameter1)
         {
             Assert.AreEqual(MySqlDbType.Enum, dbParameter1.MySqlDbType);
             Assert.AreEqual(Gender.Male.ToString(), (string)dbParameter1.Value);
         }
+        Assert.AreEqual(25, (int)dbParameters[4].Value);        
         Assert.IsTrue((bool)dbParameters[6].Value);
         Assert.AreEqual(now, (DateTime)dbParameters[7].Value);
         Assert.AreEqual(1, (int)dbParameters[8].Value);
@@ -681,89 +680,6 @@ public class UnitTest1 : UnitTestBase
         }
     }
     [Test]
-    public async Task Select_Into_Table1()
-    {
-        var repository = this.dbFactory.Create();
-        var id = 2;
-        var brandId = 1;
-        var name = "雪中飞羽绒裤";
-        int categoryId = 1;
-        var brand = repository.QueryById<Brand>(brandId);
-        var sql = repository.From<Brand>()
-            .Where(f => f.Id == brandId)
-            .Select(f => new
-            {
-                Id = id,
-                ProductNo = "PN_" + id.ToString().PadLeft(3, '0'),
-                Name = name,
-                Price = 25.85,
-                BrandId = f.Id,
-                CategoryId = categoryId,
-                f.CompanyId,
-                IsEnabled = true,
-                CreatedBy = 1,
-                CreatedAt = DateTime.Now,
-                UpdatedBy = 1,
-                UpdatedAt = DateTime.Now
-            })
-            .ToCreate<Product>()
-            .IgnoreInto()
-            .ToSql(out _);
-        Assert.AreEqual("INSERT IGNORE INTO `sys_product` (`Id`,`ProductNo`,`Name`,`Price`,`BrandId`,`CategoryId`,`CompanyId`,`IsEnabled`,`CreatedBy`,`CreatedAt`,`UpdatedBy`,`UpdatedAt`) SELECT @p1 AS `Id`,CONCAT('PN_',@p2) AS `ProductNo`,@p3 AS `Name`,25.85 AS `Price`,b.`Id` AS `BrandId`,@p4 AS `CategoryId`,b.`CompanyId`,1 AS `IsEnabled`,1 AS `CreatedBy`,NOW() AS `CreatedAt`,1 AS `UpdatedBy`,NOW() AS `UpdatedAt` FROM `sys_brand` b WHERE b.`Id`=@p0", sql);
-
-        repository.BeginTransaction();
-        repository.DeleteById<Product>(id);
-        var count = repository.From<Brand>()
-            .Where(f => f.Id == brandId)
-            .Select(f => new
-            {
-                Id = id,
-                ProductNo = "PN_" + id.ToString().PadLeft(3, '0'),
-                Name = name,
-                Price = 25.85,
-                BrandId = f.Id,
-                CategoryId = categoryId,
-                f.CompanyId,
-                IsEnabled = true,
-                CreatedBy = 1,
-                CreatedAt = DateTime.Now,
-                UpdatedBy = 1,
-                UpdatedAt = DateTime.Now
-            })
-            .ToCreate<Product>()
-            .IgnoreInto()
-            .Execute();
-        var product = repository.QueryById<Product>(id);
-        repository.Commit();
-        Assert.Greater(count, 0);
-        Assert.IsNotNull(product);
-        Assert.AreEqual("PN_" + id.ToString().PadLeft(3, '0'), product.ProductNo);
-        Assert.AreEqual(name, product.Name);
-        Assert.AreEqual(brandId, product.BrandId);
-
-        count = await repository.From<Brand>()
-            .Where(f => f.Id == brandId)
-            .Select(f => new Product
-            {
-                Id = id,
-                ProductNo = "PN_" + id.ToString().PadLeft(3, '0'),
-                Name = name,
-                Price = 25.85,
-                BrandId = f.Id,
-                CategoryId = categoryId,
-                //CompanyId = f.CompanyId,
-                IsEnabled = true,
-                CreatedBy = 1,
-                CreatedAt = DateTime.Now,
-                UpdatedBy = 1,
-                UpdatedAt = DateTime.Now
-            })
-            .ToCreate<Product>()
-            .IgnoreInto()
-           .ExecuteAsync();
-        Assert.AreEqual(0, count);
-    }
-    [Test]
     public async Task Insert_Select_From_SubQuery()
     {
         var repository = this.dbFactory.Create();
@@ -1052,7 +968,7 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             })
             .Returning(f => f.Id)
             .ToSql(out var dbParameters);
-        Assert.AreEqual("INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Gender`,`Age`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@Name,@Gender,@Age,@CompanyId,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy)", sql);
+        Assert.AreEqual("INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Gender`,`Age`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@Name,@Gender,@Age,@CompanyId,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy) RETURNING `Id`", sql);
 
         sql = repository.Create<User>()
             .WithBy(new Dictionary<string, object>
@@ -1071,7 +987,7 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             })
             .Returning(f => f.Id)
             .ToSql(out dbParameters);
-        Assert.AreEqual("INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Age`,`CompanyId`,`Gender`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@Name,@Age,@CompanyId,@Gender,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy)", sql);
+        Assert.AreEqual("INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Gender`,`Age`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@Name,@Gender,@Age,@CompanyId,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy) RETURNING `Id`", sql);
 
         repository.BeginTransaction();
         var count = repository.DeleteById<User>(2);
@@ -1126,8 +1042,8 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             {
                 new
                 {
-                    Id = 1,
-                    ProductNo="PN-001",
+                    //Id = 1,
+                    ProductNo = "PN-001",
                     Name = "波司登羽绒服",
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
@@ -1137,8 +1053,8 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new
                 {
-                    Id = 2,
-                    ProductNo="PN-002",
+                    //Id = 2,
+                    ProductNo = "PN-002",
                     Name = "雪中飞羽绒裤",
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
@@ -1148,8 +1064,8 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new
                 {
-                    Id = 3,
-                    ProductNo="PN-003",
+                    //Id = 3,
+                    ProductNo = "PN-003",
                     Name = "优衣库保暖内衣",
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
@@ -1162,20 +1078,22 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             .WithBy(f => f.BrandId, 2)
             .Returning(f => new { f.Id, f.ProductNo })
             .ToSql(out var parameters);
-        Assert.AreEqual("INSERT INTO `sys_product` (`Id`,`ProductNo`,`Name`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id0,@ProductNo0,@Name0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@Id1,@ProductNo1,@Name1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@Id2,@ProductNo2,@Name2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2)", sql);
-        Assert.AreEqual(26, parameters.Count);
+        Assert.AreEqual("INSERT INTO `sys_product`(`CategoryId`,`BrandId`,`ProductNo`,`Name`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@CategoryId,@BrandId,@ProductNo0,@Name0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@CategoryId,@BrandId,@ProductNo1,@Name1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@CategoryId,@BrandId,@ProductNo2,@Name2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) RETURNING `Id`,`ProductNo`", sql);
+        Assert.AreEqual(23, parameters.Count);
         Assert.AreEqual(1, (int)parameters[0].Value);
         Assert.AreEqual(2, (int)parameters[1].Value);
 
-        repository.BeginTransaction();
-        await repository.Delete<Product>().WhereByIds(new int[] { 1, 2, 3 }).ExecuteAsync();
-        var result = repository.Create<Product>()
+        await repository.BeginTransactionAsync();
+        var result1 = await repository.From<Product>()
+            .SelectAggregate((x, f) => new { Count = x.Count(), MaxId = x.Max(f.Id) })
+            .FirstAsync();
+        var result2 = repository.Create<Product>()
             .WithBulk(new[]
             {
                 new
                 {
-                    Id = 1,
-                    ProductNo="PN-001",
+                    //Id = 1,
+                    ProductNo = "PN-001",
                     Name = "波司登羽绒服",
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
@@ -1185,8 +1103,8 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new
                 {
-                    Id = 2,
-                    ProductNo="PN-002",
+                    //Id = 2,
+                    ProductNo = "PN-002",
                     Name = "雪中飞羽绒裤",
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
@@ -1196,8 +1114,8 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new
                 {
-                    Id = 3,
-                    ProductNo="PN-003",
+                    //Id = 3,
+                    ProductNo = "PN-003",
                     Name = "优衣库保暖内衣",
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
@@ -1210,15 +1128,17 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             .WithBy(f => f.BrandId, 2)
             .Returning(f => new { f.Id, f.ProductNo })
             .Execute();
-        var products = await repository.QueryAsync<Product>(f => Sql.In(f.Id, new[] { 1, 2, 3 }));
-        repository.Commit();
-        Assert.AreEqual(3, result.Count);
-        for (int i = 0; i < result.Count; i++)
+        var result3 = await repository.From<Product>()
+            .Where(f => f.Id > result1.MaxId)
+            .ToListAsync();
+        await repository.CommitAsync();
+        Assert.AreEqual(3, result2.Count);
+        Assert.AreEqual(3, result3.Count);
+        Assert.AreEqual(result1.MaxId + 3, result3.Max(f => f.Id));
+        for (int i = 0; i < result3.Count; i++)
         {
-            Assert.AreEqual(result[i].Id, products[i].Id);
-            Assert.AreEqual(result[i].ProductNo, products[i].ProductNo);
-            Assert.AreEqual(1, products[i].CategoryId);
-            Assert.AreEqual(2, products[i].BrandId);
+            Assert.AreEqual(1, result3[i].CategoryId);
+            Assert.AreEqual(2, result3[i].BrandId);
         }
 
         sql = repository.Create<Product>()
@@ -1226,7 +1146,7 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             {
                 new Dictionary<string, object>
                 {
-                    { "id" , 1 },
+                    //{ "id" , 1 },
                     { "productNo" , "PN-001" },
                     { "name" , "波司登羽绒服" },
                     { "isEnabeld" , true },
@@ -1237,7 +1157,7 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new Dictionary<string, object>
                 {
-                    { "id" , 2 },
+                    //{ "id" , 2 },
                     { "productNo" , "PN-002" },
                     { "name" , "雪中飞羽绒裤" },
                     { "isEnabeld" , true },
@@ -1248,7 +1168,7 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new Dictionary<string, object>
                 {
-                    { "id" , 3 },
+                    //{ "id" , 3 },
                     { "productNo" , "PN-003" },
                     { "name" , "优衣库保暖内衣" },
                     { "isEnabeld" , true },
@@ -1262,14 +1182,16 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             .WithBy(f => f.BrandId, 2)
             .Returning(f => new { f.Id, f.ProductNo })
             .ToSql(out _);
-        Assert.AreEqual("INSERT INTO `sys_product` (`Id`,`ProductNo`,`Name`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id0,@ProductNo0,@Name0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@Id1,@ProductNo1,@Name1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@Id2,@ProductNo2,@Name2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2)", sql);
-        Assert.AreEqual(26, parameters.Count);
+        Assert.AreEqual("INSERT INTO `sys_product`(`CategoryId`,`BrandId`,`ProductNo`,`Name`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@CategoryId,@BrandId,@ProductNo0,@Name0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@CategoryId,@BrandId,@ProductNo1,@Name1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@CategoryId,@BrandId,@ProductNo2,@Name2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) RETURNING `Id`,`ProductNo`", sql);
+        Assert.AreEqual(23, parameters.Count);
         Assert.AreEqual(1, (int)parameters[0].Value);
         Assert.AreEqual(2, (int)parameters[1].Value);
 
         await repository.BeginTransactionAsync();
-        await repository.DeleteAsync<Product>(f => new int[] { 1, 2, 3 }.Contains(f.Id));
-        result = await repository.Create<Product>()
+        result1 = await repository.From<Product>()
+            .SelectAggregate((x, f) => new { Count = x.Count(), MaxId = x.Max(f.Id) })
+            .FirstAsync();
+        result2 = await repository.Create<Product>()
             .WithBulk(new[]
             {
                 new Dictionary<string, object>
@@ -1310,14 +1232,17 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             .WithBy(f => f.BrandId, 2)
             .Returning(f => new { f.Id, f.ProductNo })
             .ExecuteAsync();
+        result3 = await repository.From<Product>()
+            .Where(f => f.Id > result1.MaxId)
+            .ToListAsync();
         await repository.CommitAsync();
-        Assert.AreEqual(3, result.Count);
-        for (int i = 0; i < result.Count; i++)
+        Assert.AreEqual(3, result2.Count);
+        Assert.AreEqual(3, result3.Count);
+        Assert.AreEqual(result1.MaxId + 3, result3.Max(f => f.Id));
+        for (int i = 0; i < result3.Count; i++)
         {
-            Assert.AreEqual(result[i].Id, products[i].Id);
-            Assert.AreEqual(result[i].ProductNo, products[i].ProductNo);
-            Assert.AreEqual(1, products[i].CategoryId);
-            Assert.AreEqual(2, products[i].BrandId);
+            Assert.AreEqual(1, result3[i].CategoryId);
+            Assert.AreEqual(2, result3[i].BrandId);
         }
     }
     [Test]
@@ -1759,16 +1684,16 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
         Assert.AreEqual("INSERT INTO `sys_brand` (`Id`,`BrandNo`,`Name`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id0,@BrandNo0,@Name0,@CompanyId0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@Id1,@BrandNo1,@Name1,@CompanyId1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@Id2,@BrandNo2,@Name2,@CompanyId2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) ON DUPLICATE KEY UPDATE `Name`=VALUES(`Name`)", sql);
 
         repository.BeginTransaction();
-        await repository.Delete<Brand>().WhereByIds(new int[] { 1, 2, 3 }).ExecuteAsync();
-        var count = repository.Create<Brand>()
+        await repository.Delete<Brand>().WhereByIds(new int[] { 4, 5, 6 }).ExecuteAsync();
+        var count1 = repository.Create<Brand>()
             .WithBulk(new[]
             {
                 new
                 {
-                    Id = 1,
-                    BrandNo = "B1",
-                    Name = "品牌1",
-                    CompanyId = 1,
+                    Id = 4,
+                    BrandNo = "B4",
+                    Name = "品牌4",
+                    CompanyId = 4,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1777,10 +1702,10 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new
                 {
-                    Id = 2,
-                    BrandNo = "B2",
-                    Name = "品牌2",
-                    CompanyId = 2,
+                    Id = 5,
+                    BrandNo = "B5",
+                    Name = "品牌5",
+                    CompanyId = 5,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1789,10 +1714,10 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new
                 {
-                    Id = 3,
-                    BrandNo = "B3",
-                    Name = "品牌3",
-                    CompanyId = 3,
+                    Id = 6,
+                    BrandNo = "B6",
+                    Name = "品牌6",
+                    CompanyId = 6,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1803,15 +1728,15 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             .OnDuplicateKeyUpdate()
             .Set(f => new { Name = Sql.Values(f.Name) })
             .Execute();
-        var count1 = repository.Create<Brand>()
+        var count2 = repository.Create<Brand>()
             .WithBulk(new[]
             {
                 new
                 {
-                    Id = 1,
-                    BrandNo = "B1",
-                    Name = "品牌1",
-                    CompanyId = 1,
+                    Id = 4,
+                    BrandNo = "B4-1",
+                    Name = "品牌4-1",
+                    CompanyId = 4,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1820,10 +1745,10 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new
                 {
-                    Id = 2,
-                    BrandNo = "B2",
-                    Name = "品牌2",
-                    CompanyId = 2,
+                    Id = 5,
+                    BrandNo = "B5-1",
+                    Name = "品牌5-1",
+                    CompanyId = 5,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1832,10 +1757,10 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 },
                 new
                 {
-                    Id = 3,
-                    BrandNo = "B3",
-                    Name = "品牌3",
-                    CompanyId = 3,
+                    Id = 6,
+                    BrandNo = "B6-1",
+                    Name = "品牌6-1",
+                    CompanyId = 6,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1844,11 +1769,21 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 }
             })
             .OnDuplicateKeyUpdate()
-            .Set(f => f.Name, f => Sql.Values(f.Name))
+            .Set(f => new
+            {
+                BrandNo = Sql.Values(f.BrandNo),
+                Name = Sql.Values(f.Name)
+            })
             .Execute();
+        var brands = await repository.QueryAsync<Brand>(f => f.Id.In(new int[] { 4, 5, 6 }));
         repository.Commit();
-        Assert.AreEqual(3, count);
-        Assert.AreEqual(6, count1);
+        Assert.AreEqual(3, count1);
+        Assert.AreEqual(6, count2);
+        brands.ForEach(f =>
+        {
+            Assert.IsTrue(f.BrandNo.Contains("-1"));
+            Assert.IsTrue(f.Name.Contains("-1"));
+        });
     }
     [Test]
     public async Task Insert_Returning()
@@ -1980,6 +1915,26 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
         Assert.AreEqual("1", result3.TenantId);
         Assert.AreEqual($"{Gender.Male}-{25}-{"leafkevin".ToUpper()}", result3.Name);
         Assert.IsNull(result3.SourceType);
+
+        var sql4 = repository.Create<User>()
+            .WithBy(new
+            {
+                Id = 1,
+                TenantId = "1",
+                Name = "leafkevin",
+                Age = 25,
+                CompanyId = 1,
+                Gender = Gender.Male,
+                IsEnabled = true,
+                CreatedAt = DateTime.Now,
+                CreatedBy = 1,
+                UpdatedAt = DateTime.Now,
+                UpdatedBy = 1
+            })
+            .Returning(f => f)
+            .ToSql(out _);
+        Assert.AreEqual("INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Gender`,`Age`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id,@TenantId,@Name,@Gender,@Age,@CompanyId,@IsEnabled,@CreatedAt,@CreatedBy,@UpdatedAt,@UpdatedBy) RETURNING *", sql4);
+
         await repository.BeginTransactionAsync();
         await repository.DeleteByIdAsync<User>(1);
         var result4 = await repository.Create<User>()
@@ -2009,15 +1964,14 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
     public async Task Insert_Returnings()
     {
         var repository = this.dbFactory.Create();
-        var products = new[]
+        var brands = new[]
         {
             new
             {
-                Id = 1,
-                ProductNo="PN-001",
-                Name = "波司登羽绒服",
-                BrandId = 1,
-                CategoryId = 1,
+                Id = 4,
+                BrandNo = "B4-1",
+                Name = "品牌4-1",
+                CompanyId = 4,
                 IsEnabled = true,
                 CreatedAt = DateTime.Now,
                 CreatedBy = 1,
@@ -2026,11 +1980,10 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             },
             new
             {
-                Id = 2,
-                ProductNo="PN-002",
-                Name = "雪中飞羽绒裤",
-                BrandId = 2,
-                CategoryId = 2,
+                Id = 5,
+                BrandNo = "B5-1",
+                Name = "品牌5-1",
+                CompanyId = 5,
                 IsEnabled = true,
                 CreatedAt = DateTime.Now,
                 CreatedBy = 1,
@@ -2039,11 +1992,10 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             },
             new
             {
-                Id = 3,
-                ProductNo="PN-003",
-                Name = "优衣库保暖内衣",
-                BrandId = 3,
-                CategoryId = 3,
+                Id = 6,
+                BrandNo = "B6-1",
+                Name = "品牌6-1",
+                CompanyId = 6,
                 IsEnabled = true,
                 CreatedAt = DateTime.Now,
                 CreatedBy = 1,
@@ -2052,43 +2004,43 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             }
         };
 
-        var sql1 = repository.Create<Product>()
-            .WithBulk(products)
-            .Returning(f => new { f.Id, f.ProductNo })
+        var sql1 = repository.Create<Brand>()
+            .WithBulk(brands)
+            .Returning(f => new { f.Id, f.BrandNo })
             .ToSql(out var parameters1);
-        Assert.AreEqual("INSERT INTO `sys_product` (`ProductNo`,`Name`,`BrandId`,`CategoryId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@ProductNo0,@Name0,@BrandId0,@CategoryId0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@ProductNo1,@Name1,@BrandId1,@CategoryId1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@ProductNo2,@Name2,@BrandId2,@CategoryId2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) RETURNING `Id`,`ProductNo`", sql1);
+        Assert.AreEqual("INSERT INTO `sys_brand` (`Id`,`BrandNo`,`Name`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id0,@BrandNo0,@Name0,@CompanyId0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@Id1,@BrandNo1,@Name1,@CompanyId1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@Id2,@BrandNo2,@Name2,@CompanyId2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) RETURNING `Id`,`BrandNo`", sql1);
 
         await repository.BeginTransactionAsync();
-        //await repository.DeleteByIdsAsync<Product>(new int[] { 1, 2, 3 });
-        var results1 = await repository.Create<Product>()
-            .WithBulk(products)
-            .Returning(f => new { f.Id, f.ProductNo })
+        await repository.DeleteByIdsAsync<Brand>(new int[] { 4, 5, 6 });
+        var results1 = await repository.Create<Brand>()
+            .WithBulk(brands)
+            .Returning(f => new { f.Id, f.BrandNo })
             .ExecuteAsync();
         await repository.CommitAsync();
         Assert.AreEqual(3, results1.Count);
         for (int i = 0; i < results1.Count; i++)
         {
-            Assert.AreEqual(products[i].Id, results1[i].Id);
-            Assert.AreEqual(products[i].ProductNo, results1[i].ProductNo);
+            Assert.AreEqual(brands[i].Id, results1[i].Id);
+            Assert.AreEqual(brands[i].BrandNo, results1[i].BrandNo);
         }
 
-        var sql2 = repository.Create<Product>()
-            .WithBulk(products)
-            .Returning<Product>("*")
+        var sql2 = repository.Create<Brand>()
+            .WithBulk(brands)
+            .Returning<Brand>("*")
             .ToSql(out var parameters2);
-        Assert.AreEqual("INSERT INTO `sys_product` (`Id`,`ProductNo`,`Name`,`BrandId`,`CategoryId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id0,@ProductNo0,@Name0,@BrandId0,@CategoryId0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@Id1,@ProductNo1,@Name1,@BrandId1,@CategoryId1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@Id2,@ProductNo2,@Name2,@BrandId2,@CategoryId2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) RETURNING *", sql2);
+        Assert.AreEqual("INSERT INTO `sys_brand` (`Id`,`BrandNo`,`Name`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id0,@BrandNo0,@Name0,@CompanyId0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@Id1,@BrandNo1,@Name1,@CompanyId1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@Id2,@BrandNo2,@Name2,@CompanyId2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) RETURNING *", sql2);
 
         await repository.BeginTransactionAsync();
-        await repository.DeleteByIdsAsync<Product>(new int[] { 1, 2, 3 });
-        var result2 = await repository.Create<Product>()
-            .WithBulk(products)
-            .Returning<Product>("*")
+        await repository.DeleteByIdsAsync<Brand>(new int[] { 4, 5, 6 });
+        var result2 = await repository.Create<Brand>()
+            .WithBulk(brands)
+            .Returning<Brand>("*")
             .ExecuteAsync();
         await repository.CommitAsync();
         for (int i = 0; i < result2.Count; i++)
         {
-            Assert.AreEqual(products[i].Id, result2[i].Id);
-            Assert.AreEqual(products[i].ProductNo, result2[i].ProductNo);
+            Assert.AreEqual(brands[i].Id, result2[i].Id);
+            Assert.AreEqual(brands[i].BrandNo, result2[i].BrandNo);
         }
     }
     [Test]

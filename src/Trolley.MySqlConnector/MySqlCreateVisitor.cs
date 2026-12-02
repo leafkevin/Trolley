@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using System.Reflection;
 using System.Text;
 
 namespace Trolley.MySqlConnector;
@@ -149,34 +150,13 @@ public class MySqlCreateVisitor : CreateVisitor
     {
         this.ReaderFields = new();
         this.OutputSql = $" RETURNING {fieldNames}";
-        if (fieldNames == "*")
+        this.ReaderFields.Add(new ReaderField
         {
-            var entityMapper = this.Tables[0].Mapper;
-            foreach (var memberMapper in entityMapper.MemberMaps)
-            {
-                if (memberMapper.IsIgnore || memberMapper.IsNavigation)
-                    continue;
-                this.ReaderFields.Add(new ReaderField
-                {
-                    FieldType = ReaderFieldType.Field,
-                    TargetMember = memberMapper.Member,
-                    ReaderType = memberMapper.MemberType,
-                    MemberMapper = memberMapper,
-                    MemberName = memberMapper.FieldName,
-                    Value = memberMapper.FieldName
-                });
-            }
-        }
-        else
-        {
-            this.ReaderFields.Add(new ReaderField
-            {
-                FieldType = ReaderFieldType.RawSql,
-                ReaderType = targetType,
-                Value = fieldNames,
-                IsTarget = true
-            });
-        }
+            FieldType = ReaderFieldType.RawSql,
+            ReaderType = fieldNames.Trim() == "*" ? this.Tables[0].EntityType : targetType,
+            Value = fieldNames,
+            IsTarget = true
+        });
     }
     public virtual void Returning(LambdaExpression fieldsSelector)
     {
@@ -191,22 +171,18 @@ public class MySqlCreateVisitor : CreateVisitor
                     var memberExpr = fieldsSelector.Body as MemberExpression;
                     var sqlSegment = this.Visit(new SqlSegment { Expression = memberExpr });
                     var fieldName = this.WrapSql(sqlSegment);
+                    if (sqlSegment.SqlType > SqlType.OnlyField || sqlSegment.IsVariable || sqlSegment.MemberName != memberExpr.Member.Name)
+                        fieldName += $" AS {this.OrmProvider.GetFieldName(memberExpr.Member.Name)}";
                     builder.Append(fieldName);
-                    var isNeedAlias = false;
-                    if (sqlSegment.MemberName != memberExpr.Member.Name)
-                    {
-                        isNeedAlias = true;
-                        builder.Append($" AS {this.OrmProvider.GetFieldName(memberExpr.Member.Name)}");
-                    }
+
                     this.ReaderFields.Add(new ReaderField
                     {
                         FieldType = ReaderFieldType.Field,
                         TargetMember = memberExpr.Member,
                         ReaderType = memberExpr.Type,
                         MemberMapper = sqlSegment.MemberMapper,
-                        MemberName = sqlSegment.MemberMapper?.FieldName,
-                        Value = fieldName,
-                        IsNeedAlias = isNeedAlias
+                        MemberName = sqlSegment.MemberName,
+                        Value = fieldName
                     });
                 }
                 break;
@@ -217,24 +193,19 @@ public class MySqlCreateVisitor : CreateVisitor
                     var memberInfo = newExpr.Members[i];
                     var sqlSegment = this.Visit(new SqlSegment { Expression = newExpr.Arguments[i] });
                     var fieldName = this.WrapSql(sqlSegment);
+                    if (sqlSegment.SqlType > SqlType.OnlyField || sqlSegment.IsVariable || sqlSegment.MemberName != memberInfo.Name)
+                        fieldName += $" AS {this.OrmProvider.GetFieldName(memberInfo.Name)}";
+
                     if (i > 0) builder.Append(',');
                     builder.Append(fieldName);
-
-                    var isNeedAlias = false;
-                    if (sqlSegment.SqlType > SqlType.OnlyField || sqlSegment.IsVariable || sqlSegment.MemberName != memberInfo.Name)
-                    {
-                        isNeedAlias = true;
-                        builder.Append($" AS {this.OrmProvider.GetFieldName(memberInfo.Name)}");
-                    }
                     this.ReaderFields.Add(new ReaderField
                     {
                         FieldType = ReaderFieldType.Field,
                         TargetMember = memberInfo,
                         ReaderType = memberInfo.GetMemberType(),
                         MemberMapper = sqlSegment.MemberMapper,
-                        MemberName = sqlSegment.MemberMapper?.FieldName,
-                        Value = fieldName,
-                        IsNeedAlias = isNeedAlias
+                        MemberName = sqlSegment.MemberName,
+                        Value = fieldName
                     });
                 }
                 break;
@@ -248,44 +219,31 @@ public class MySqlCreateVisitor : CreateVisitor
                     var memberAssignment = memberInitExpr.Bindings[i] as MemberAssignment;
                     var sqlSegment = this.Visit(new SqlSegment { Expression = memberAssignment.Expression });
                     var fieldName = this.WrapSql(sqlSegment);
+                    if (sqlSegment.SqlType > SqlType.OnlyField || sqlSegment.IsVariable || sqlSegment.MemberName != memberAssignment.Member.Name)
+                        fieldName += $" AS {this.OrmProvider.GetFieldName(memberAssignment.Member.Name)}";
+
                     if (i > 0) builder.Append(',');
                     builder.Append(fieldName);
-
-                    var isNeedAlias = false;
-                    if (sqlSegment.SqlType > SqlType.OnlyField || sqlSegment.IsVariable || sqlSegment.MemberName != memberAssignment.Member.Name)
-                    {
-                        isNeedAlias = true;
-                        builder.Append($" AS {this.OrmProvider.GetFieldName(memberAssignment.Member.Name)}");
-                    }
                     this.ReaderFields.Add(new ReaderField
                     {
                         FieldType = ReaderFieldType.Field,
                         TargetMember = memberAssignment.Member,
                         ReaderType = memberAssignment.Member.GetMemberType(),
                         MemberMapper = sqlSegment.MemberMapper,
-                        MemberName = sqlSegment.MemberMapper?.FieldName,
-                        Value = fieldName,
-                        IsNeedAlias = isNeedAlias
+                        MemberName = sqlSegment.MemberName,
+                        Value = fieldName
                     });
                 }
                 break;
             case ExpressionType.Parameter:
-                foreach (var memberMapper in entityMapper.MemberMaps)
+                this.ReaderFields.Add(new ReaderField
                 {
-                    if (memberMapper.IsIgnore || memberMapper.IsNavigation)
-                        continue;
-
-                    this.ReaderFields.Add(new ReaderField
-                    {
-                        FieldType = ReaderFieldType.Field,
-                        TargetMember = memberMapper.Member,
-                        ReaderType = memberMapper.MemberType,
-                        MemberMapper = memberMapper,
-                        MemberName = memberMapper.FieldName,
-                        Value = memberMapper.FieldName
-                    });
-                }
-                builder.Append('*');
+                    FieldType = ReaderFieldType.RawSql,
+                    ReaderType = entityMapper.EntityType,
+                    Value = "*",
+                    IsTarget = true
+                });
+                builder.Append("*");
                 break;
             default:
                 {

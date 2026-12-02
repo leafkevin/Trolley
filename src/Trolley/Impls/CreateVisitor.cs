@@ -400,15 +400,15 @@ public class CreateVisitor : SqlVisitor, ICreateVisitor
         if (insertObj is IDictionary<string, object> dict)
         {
             var entityMapper = this.DbContext.EntityMapProvider.GetEntityMap(entityType);
-            foreach (var key in dict.Keys)
+            foreach (var memberMapper in entityMapper.MemberMaps)
             {
-                if (!entityMapper.TryGetMemberMap(key, out var memberMapper))
-                    continue;
                 if (memberMapper.IsIgnore || memberMapper.IsAutoIncrement
-                    || memberMapper.IsNavigation || memberMapper.IsIgnoreInsert || memberMapper.IsRowVersion)
+                   || memberMapper.IsNavigation || memberMapper.IsIgnoreInsert || memberMapper.IsRowVersion)
                     continue;
 
-                var fieldValue = dict[key];
+                if (!dict.TryGetValueIgnoreCase(memberMapper.MemberName, out var fieldValue))
+                    continue;
+
                 if (this.FieldsBuilder.Length > 0)
                 {
                     this.FieldsBuilder.Append(',');
