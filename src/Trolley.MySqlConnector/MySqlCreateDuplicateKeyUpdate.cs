@@ -3,7 +3,7 @@ using System.Linq.Expressions;
 
 namespace Trolley.MySqlConnector;
 
-public class MySqlCreateDuplicateKeyUpdate : MySqlIdentitiedCreated, IMySqlCreateDuplicateKeyUpdate
+public class MySqlCreateDuplicateKeyUpdate : MySqlCreated, IMySqlCreateDuplicateKeyUpdate
 {
     public MySqlCreateDuplicateKeyUpdate(DbContext dbContext, ICreateVisitor visitor)
         : base(dbContext, visitor)
@@ -44,7 +44,7 @@ public class MySqlCreateDuplicateKeyUpdate : MySqlIdentitiedCreated, IMySqlCreat
         return dialectVisitor.OrmProvider.NewResultCreated<TResult>(this.DbContext, this.Visitor);
     }
 }
-public class MySqlBulkCreateDuplicateKeyUpdate : MySqlCreated, IMySqlBulkCreateDuplicateKeyUpdate
+public class MySqlBulkCreateDuplicateKeyUpdate : MySqlBulkCreated, IMySqlBulkCreateDuplicateKeyUpdate
 {
     public MySqlBulkCreateDuplicateKeyUpdate(DbContext dbContext, ICreateVisitor visitor)
         : base(dbContext, visitor)

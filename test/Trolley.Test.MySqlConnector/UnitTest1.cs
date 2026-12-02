@@ -96,94 +96,136 @@ public class UnitTest1 : UnitTestBase
     {
         var repository = this.dbFactory.Create();
         await repository.BeginTransactionAsync();
-        await repository.DeleteByIdsAsync<Product>(new int[] { 1, 2, 3 });
-        var count = await repository.CreateAsync<Product>(new[]
+        await repository.DeleteByIdsAsync<User>(new int[] { 1, 2, 3 });
+        var count = await repository.CreateAsync<User>(new[]
         {
             new
             {
-                //Id = 1,
-                ProductNo="PN-001",
-                Name = "波司登羽绒服",
-                BrandId = 1,
-                CategoryId = 1,
-                IsEnabled = true,
-                CreatedAt = DateTime.Now,
-                CreatedBy = 1,
-                UpdatedAt = DateTime.Now,
-                UpdatedBy = 1
+                id = 1,
+                tenantId = "1",
+                name = "leafkevin",
+                age = 25,
+                companyId = 1,
+                gender = Gender.Male,
+                isEnabled = true,
+                createdAt = DateTime.Now,
+                createdBy = 1,
+                updatedAt = DateTime.Now,
+                updatedBy = 1,
+    #if NET6_0_OR_GREATER
+                someTimes = TimeOnly.FromTimeSpan(TimeSpan.FromSeconds(35)),
+    #else
+                someTimes = TimeSpan.FromSeconds(35),
+    #endif
+                guidField = Guid.NewGuid()
             },
             new
             {
-                //Id = 2,
-                ProductNo="PN-002",
-                Name = "雪中飞羽绒裤",
-                BrandId = 2,
-                CategoryId = 2,
-                IsEnabled = true,
-                CreatedAt = DateTime.Now,
-                CreatedBy = 1,
-                UpdatedAt = DateTime.Now,
-                UpdatedBy = 1
+                id = 2,
+                tenantId = "1",
+                name = "cindy",
+                age = 21,
+                companyId = 1,
+                gender = Gender.Female,
+                isEnabled = true,
+                createdAt = DateTime.Now,
+                createdBy = 1,
+                updatedAt = DateTime.Now,
+                updatedBy = 1,
+    #if NET6_0_OR_GREATER
+                someTimes = TimeOnly.FromTimeSpan(TimeSpan.FromSeconds(35)),
+    #else
+                someTimes = TimeSpan.FromSeconds(35),
+    #endif
+                guidField = Guid.NewGuid()
             },
             new
             {
-                //Id = 3,
-                ProductNo="PN-003",
-                Name = "优衣库保暖内衣",
-                BrandId = 3,
-                CategoryId = 3,
-                IsEnabled = true,
-                CreatedAt = DateTime.Now,
-                CreatedBy = 1,
-                UpdatedAt = DateTime.Now,
-                UpdatedBy = 1
+                id = 3,
+                tenantId = "1",
+                name = "xiyuan",
+                age = 17,
+                companyId = 1,
+                gender = Gender.Female,
+                isEnabled = true,
+                createdAt = DateTime.Now,
+                createdBy = 1,
+                updatedAt = DateTime.Now,
+                updatedBy = 1,
+    #if NET6_0_OR_GREATER
+                someTimes = TimeOnly.FromTimeSpan(TimeSpan.FromSeconds(35)),
+    #else
+                someTimes = TimeSpan.FromSeconds(35),
+    #endif
+                guidField = Guid.NewGuid()
             }
         });
         await repository.CommitAsync();
         Assert.AreEqual(3, count);
 
         await repository.BeginTransactionAsync();
-        await repository.DeleteAsync<Product>(f => new int[] { 1, 2, 3 }.Contains(f.Id));
-        count = await repository.CreateAsync<Product>(new[]
+        await repository.DeleteAsync<User>(f => new int[] { 1, 2, 3 }.Contains(f.Id));
+        count = await repository.CreateAsync<User>(new[]
         {
             new Dictionary<string, object>
             {
-                //{ "id" , 1 },
-                { "productNo" , "PN-001" },
-                { "name" , "波司登羽绒服" },
-                { "brandId" , 2 },
-                { "categoryId" , 2 },
-                { "isEnabeld" , true },
-                { "createdAt" , DateTime.Now},
-                { "createdBy" , 1},
-                { "updatedAt" , DateTime.Now},
-                { "updatedBy" , 1}
+                {"id" , 1},
+                {"tenantId" , "1"},
+                {"name" , "leafkevin"},
+                {"age" , 25},
+                {"companyId" , 1},
+                {"gender" , Gender.Male},
+                {"isEnabled" , true},
+                {"createdAt" , DateTime.Now},
+                {"createdBy" , 1},
+                {"updatedAt" , DateTime.Now},
+                {"updatedBy" , 1},
+    #if NET6_0_OR_GREATER
+                {"someTimes" , TimeOnly.FromTimeSpan(TimeSpan.FromSeconds(35))},
+    #else
+                {"someTimes" , TimeSpan.FromMinutes(35)},
+    #endif
+                {"guidField" , Guid.NewGuid()}
             },
             new Dictionary<string, object>
             {
-                //{ "id" , 2 },
-                { "productNo" , "PN-002" },
-                { "name" , "雪中飞羽绒裤" },
-                { "brandId" , 1 },
-                { "categoryId" , 1 },
-                { "isEnabeld" , true },
-                { "createdAt" , DateTime.Now},
-                { "createdBy" , 1},
-                { "updatedAt" , DateTime.Now},
-                { "updatedBy" , 1}
+                {"id" , 2},
+                {"tenantId" , "1"},
+                {"name" , "cindy"},
+                {"age" , 21},
+                {"companyId" , 1},
+                {"gender" , Gender.Female},
+                {"isEnabled" , true},
+                {"createdAt" , DateTime.Now},
+                {"createdBy" , 1},
+                {"updatedAt" , DateTime.Now},
+                {"updatedBy" , 1},
+    #if NET6_0_OR_GREATER
+                {"someTimes" , TimeOnly.FromTimeSpan(TimeSpan.FromSeconds(35))},
+    #else
+                {"someTimes" , TimeSpan.FromMinutes(35)},
+    #endif
+                {"guidField" , Guid.NewGuid()}
             },
             new Dictionary<string, object>
             {
-                //{ "id" , 3 },
-                { "productNo" , "PN-003" },
-                { "name" , "优衣库保暖内衣" },
-                { "brandId" , 3 },
-                { "categoryId" , 3 },
-                { "isEnabeld" , true },
-                { "createdAt" , DateTime.Now},
-                { "createdBy" , 1},
-                { "updatedAt" , DateTime.Now},
-                { "updatedBy" , 1}
+                {"id" , 3},
+                {"tenantId" , "1"},
+                {"name" , "xiyuan"},
+                {"age" , 17},
+                {"companyId" , 1},
+                {"gender" , Gender.Female},
+                {"isEnabled" , true},
+                {"createdAt" , DateTime.Now},
+                {"createdBy" , 1},
+                {"updatedAt" , DateTime.Now},
+                {"updatedBy" , 1},
+    #if NET6_0_OR_GREATER
+                {"someTimes" , TimeOnly.FromTimeSpan(TimeSpan.FromSeconds(35))},
+    #else
+                {"someTimes" , TimeSpan.FromMinutes(35)},
+    #endif
+                {"guidField" , Guid.NewGuid()}
             }
         });
         await repository.CommitAsync();
@@ -399,7 +441,7 @@ public class UnitTest1 : UnitTestBase
             {
                 new
                 {
-                    Id = 1,
+                    //Id = 1,
                     ProductNo = "PN-001",
                     Name = "波司登羽绒服",
                     BrandId = 1,
@@ -412,7 +454,7 @@ public class UnitTest1 : UnitTestBase
                 },
                 new
                 {
-                    Id = 2,
+                    //Id = 2,
                     ProductNo = "PN-002",
                     Name = "雪中飞羽绒裤",
                     BrandId = 2,
@@ -425,7 +467,7 @@ public class UnitTest1 : UnitTestBase
                 },
                 new
                 {
-                    Id = 3,
+                    //Id = 3,
                     ProductNo = "PN-003",
                     Name = "优衣库保暖内衣",
                     BrandId = 3,
@@ -441,13 +483,13 @@ public class UnitTest1 : UnitTestBase
         Assert.AreEqual("INSERT INTO `sys_product` (`ProductNo`,`Name`,`BrandId`,`CategoryId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@ProductNo0,@Name0,@BrandId0,@CategoryId0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@ProductNo1,@Name1,@BrandId1,@CategoryId1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@ProductNo2,@Name2,@BrandId2,@CategoryId2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2)", sql);
 
         repository.BeginTransaction();
-        repository.DeleteByIds<Product>(new int[] { 1, 2, 3 });
+        //repository.DeleteByIds<Product>(new int[] { 1, 2, 3 });
         var count = repository.Create<Product>()
             .WithBulk(new[]
             {
                 new
                 {
-                    Id = 1,
+                    //Id = 1,
                     ProductNo = "PN-001",
                     Name = "波司登羽绒服",
                     BrandId = 1,
@@ -460,7 +502,7 @@ public class UnitTest1 : UnitTestBase
                 },
                 new
                 {
-                    Id = 2,
+                    //Id = 2,
                     ProductNo = "PN-002",
                     Name = "雪中飞羽绒裤",
                     BrandId = 2,
@@ -473,7 +515,7 @@ public class UnitTest1 : UnitTestBase
                 },
                 new
                 {
-                    Id = 3,
+                    //Id = 3,
                     ProductNo = "PN-003",
                     Name = "优衣库保暖内衣",
                     BrandId = 3,
@@ -490,13 +532,13 @@ public class UnitTest1 : UnitTestBase
         Assert.AreEqual(3, count);
 
         await repository.BeginTransactionAsync();
-        await repository.DeleteByIdsAsync<Product>(new[] { new { Id = 1 }, new { Id = 2 }, new { Id = 3 } });
+        //await repository.DeleteByIdsAsync<Product>(new[] { new { Id = 1 }, new { Id = 2 }, new { Id = 3 } });
         count = await repository.Create<Product>()
             .WithBulk(new[]
             {
                 new Dictionary<string,object>
                 {
-                    { "id",1 },
+                    //{ "id",1 },
                     { "productNo","PN-001"},
                     { "name","波司登羽绒服"},
                     { "brandId",1},
@@ -509,7 +551,7 @@ public class UnitTest1 : UnitTestBase
                 },
                 new Dictionary<string,object>
                 {
-                    { "id",2},
+                    //{ "id",2},
                     { "productNo","PN-002"},
                     { "name","雪中飞羽绒裤"},
                     { "brandId",2},
@@ -522,7 +564,7 @@ public class UnitTest1 : UnitTestBase
                 },
                 new Dictionary<string,object>
                 {
-                    { "id",3},
+                    //{ "id",3},
                     { "productNo","PN-003"},
                     { "name","优衣库保暖内衣"},
                     { "brandId",3},

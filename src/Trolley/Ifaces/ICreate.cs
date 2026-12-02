@@ -97,7 +97,7 @@ public interface ICreate
 /// <summary>
 /// 插入数据
 /// </summary>
-public interface ICreated
+public interface IBulkCreated
 {
     #region Properties
     /// <summary>
@@ -116,13 +116,13 @@ public interface ICreated
     /// </summary>
     /// <param name="rawSql">原始SQL片</param>
     /// <returns>返回Repository对象</returns>
-    ICreated WithLeadingSql(string rawSql);
+    IBulkCreated WithLeadingSql(string rawSql);
     /// <summary>
     /// 在最后面添加原始SQL片段，rawSql可以是任意SQL片段
     /// </summary>
     /// <param name="rawSql">原始SQL片段</param>
     /// <returns>返回Repository对象</returns>
-    ICreated WithTrailingSql(string rawSql);
+    IBulkCreated WithTrailingSql(string rawSql);
     #endregion
 
     #region Execute
@@ -151,23 +151,8 @@ public interface ICreated
 /// <summary>
 /// 插入数据
 /// </summary>
-public interface IIdentitiedCreated : ICreated
+public interface ICreated : IBulkCreated
 {
-    #region WithRawSql
-    /// <summary>
-    /// 在最前面添加原始SQL片段，rawSql可以是任意SQL片段，如：polardb-x数据库，.WithLeadingSql("/*+TDDL:CMD_EXTRA(TTL_FORBID_DROP_TTL_TBL_WITH_ARC_CCI=false)*/")
-    /// </summary>
-    /// <param name="rawSql">原始SQL片</param>
-    /// <returns>返回Repository对象</returns>
-    new IIdentitiedCreated WithLeadingSql(string rawSql);
-    /// <summary>
-    /// 在最后面添加原始SQL片段，rawSql可以是任意SQL片段
-    /// </summary>
-    /// <param name="rawSql">原始SQL片段</param>
-    /// <returns>返回Repository对象</returns>
-    new IIdentitiedCreated WithTrailingSql(string rawSql);
-    #endregion
-
     #region ExecuteIdentity
     /// <summary>
     /// 执行插入操作，并返回自增长ID
@@ -191,9 +176,83 @@ public interface IIdentitiedCreated : ICreated
     /// <param name="cancellationToken">取消token</param>
     /// <returns>返回自增长主键值</returns>
     Task<long> ExecuteIdentityLongAsync(CancellationToken cancellationToken = default);
-    #endregion 
+    #endregion
 }
-public interface IFromCreate : ICreated
+/// <summary>
+/// 插入数据
+/// </summary>
+public interface IContinuedCreate : ICreated
+{
+    #region WithBy
+    /// <summary>
+    /// 单个字段插入，可多次调用，如：.WithBy("Gender", Gender.Female)
+    /// </summary>
+    /// <param name="fieldName">字段名称</param>
+    /// <param name="fieldValue">字段值</param>
+    /// <returns>返回插入对象</returns>
+    IContinuedCreate WithBy(string fieldName, object fieldValue);
+    /// <summary>
+    /// 单个字段插入，可多次调用，condition为true生效，如：.WithBy(true, "Gender", Gender.Female)
+    /// </summary>
+    /// <param name="condition">判断条件，为true时生效</param>
+    /// <param name="fieldName">字段名称</param>
+    /// <param name="fieldValue">字段值</param>
+    /// <returns>返回插入对象</returns>
+    IContinuedCreate WithBy(bool condition, string fieldName, object fieldValue);
+    #endregion
+}
+/// <summary>
+/// 插入数据
+/// </summary>
+public interface IBulkContinuedCreate : IBulkCreated
+{
+    #region WithBy
+    /// <summary>
+    /// 单条数据插入，可多次调用，自动增长栏位不需要传入，未列出属性不插入
+    /// <code>
+    /// .WithBy(new
+    /// {
+    ///     Name = "kevin",
+    ///     Age = 25, ...
+    /// })
+    /// SQL: INSERT INTO `sys_user` (`Name`,`Age`, ...) VALUES(@Name,@Age, ...)
+    /// </code>
+    /// </summary>
+    /// <param name="insertObj">插入对象，可以是命名对象、匿名对象或是字典类型对象，未列出属性不插入，不可为null</param>
+    /// <returns>返回插入对象</returns>
+    IBulkContinuedCreate WithBy(object insertObj);
+    /// <summary>
+    /// 单条数据插入，可多次调用，自动增长栏位不需要传入，未列出属性不插入
+    /// <code>
+    /// .WithBy(true, new
+    /// {
+    ///     Name = "kevin",
+    ///     Age = 25, ...
+    /// })
+    /// SQL: INSERT INTO `sys_user` (`Name`,`Age`, ...) VALUES(@Name,@Age, ...)
+    /// </summary>
+    /// <param name="condition">判断条件，为true时生效</param>
+    /// <param name="insertObj">插入对象，可以是命名对象、匿名对象或是字典类型对象，未列出属性不插入，不可为null</param>
+    /// <returns>返回插入对象</returns>
+    IBulkContinuedCreate WithBy(bool condition, object insertObj);
+    /// <summary>
+    /// 单个字段插入，可多次调用，如：.WithBy("Gender", Gender.Female)
+    /// </summary>
+    /// <param name="fieldName">字段名称</param>
+    /// <param name="fieldValue">字段值</param>
+    /// <returns>返回插入对象</returns>
+    IBulkContinuedCreate WithBy(string fieldName, object fieldValue);
+    /// <summary>
+    /// 单个字段插入，可多次调用，condition为true生效，如：.WithBy(true, "Gender", Gender.Female)
+    /// </summary>
+    /// <param name="condition">判断条件，为true时生效</param>
+    /// <param name="fieldName">字段名称</param>
+    /// <param name="fieldValue">字段值</param>
+    /// <returns>返回插入对象</returns>
+    IBulkContinuedCreate WithBy(bool condition, string fieldName, object fieldValue);
+    #endregion
+}
+public interface IFromCreate : IBulkCreated
 {
     #region Sharding
     /// <summary>
@@ -273,81 +332,6 @@ public interface IFromCreate<TEntity> : IFromCreate
     /// <param name="rawSql">原始SQL片段</param>
     /// <returns>返回插入对象</returns>
     new IFromCreate<TEntity> WithTableTrailing(string rawSql);
-    #endregion
-}
-/// <summary>
-/// 插入数据
-/// </summary>
-public interface IContinuedCreate : IIdentitiedCreated
-{
-    #region WithBy
-    /// <summary>
-    /// 单个字段插入，可多次调用，如：.WithBy(f =&gt; f.Gender, Gender.Female)
-    /// </summary>
-    /// <param name="fieldName">字段名称</param>
-    /// <param name="fieldValue">字段值</param>
-    /// <returns>返回插入对象</returns>
-    IContinuedCreate WithBy(string fieldName, object fieldValue);
-    /// <summary>
-    /// 单个字段插入，可多次调用，condition为true生效，如：.WithBy(f =&gt; f.Gender, Gender.Female)
-    /// </summary>
-    /// <typeparam name="TField">字段类型</typeparam>
-    /// <param name="condition">判断条件，为true时生效</param>
-    /// <param name="fieldName">字段名称</param>
-    /// <param name="fieldValue">字段值</param>
-    /// <returns>返回插入对象</returns>
-    IContinuedCreate WithBy(bool condition, string fieldName, object fieldValue);
-    #endregion
-}
-/// <summary>
-/// 插入数据
-/// </summary>
-public interface IBulkContinuedCreate : ICreated
-{
-    #region WithBy
-    /// <summary>
-    /// 单条数据插入，可多次调用，自动增长栏位不需要传入，未列出属性不插入
-    /// <code>
-    /// .WithBy(new
-    /// {
-    ///     Name = "kevin",
-    ///     Age = 25, ...
-    /// })
-    /// SQL: INSERT INTO `sys_user` (`Name`,`Age`, ...) VALUES(@Name,@Age, ...)
-    /// </code>
-    /// </summary>
-    /// <param name="insertObj">插入对象，可以是命名对象、匿名对象或是字典类型对象，未列出属性不插入，不可为null</param>
-    /// <returns>返回插入对象</returns>
-    IBulkContinuedCreate WithBy(object insertObj);
-    /// <summary>
-    /// 单条数据插入，可多次调用，自动增长栏位不需要传入，未列出属性不插入
-    /// <code>
-    /// .WithBy(true, new
-    /// {
-    ///     Name = "kevin",
-    ///     Age = 25, ...
-    /// })
-    /// SQL: INSERT INTO `sys_user` (`Name`,`Age`, ...) VALUES(@Name,@Age, ...)
-    /// </summary>
-    /// <param name="condition">判断条件，为true时生效</param>
-    /// <param name="insertObj">插入对象，可以是命名对象、匿名对象或是字典类型对象，未列出属性不插入，不可为null</param>
-    /// <returns>返回插入对象</returns>
-    IBulkContinuedCreate WithBy(bool condition, object insertObj);
-    /// <summary>
-    /// 单个字段插入，可多次调用，如：.WithBy("Gender", Gender.Female)
-    /// </summary>
-    /// <param name="fieldName">字段名称</param>
-    /// <param name="fieldValue">字段值</param>
-    /// <returns>返回插入对象</returns>
-    IBulkContinuedCreate WithBy(string fieldName, object fieldValue);
-    /// <summary>
-    /// 单个字段插入，可多次调用，condition为true生效，如：.WithBy(true, "Gender", Gender.Female)
-    /// </summary>
-    /// <param name="condition">判断条件，为true时生效</param>
-    /// <param name="fieldName">字段名称</param>
-    /// <param name="fieldValue">字段值</param>
-    /// <returns>返回插入对象</returns>
-    IBulkContinuedCreate WithBy(bool condition, string fieldName, object fieldValue);
     #endregion
 }
 /// <summary>

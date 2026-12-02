@@ -3,7 +3,7 @@ using System.Linq.Expressions;
 
 namespace Trolley.MySqlConnector;
 
-public interface IMySqlCreateDuplicateKeyUpdate : IIdentitiedCreated
+public interface IMySqlCreateDuplicateKeyUpdate : IBulkCreated
 {
     #region UseAlias
     /// <summary>
@@ -63,7 +63,7 @@ public interface IMySqlCreateDuplicateKeyUpdate : IIdentitiedCreated
     IResultCommand<TResult> Returning<TResult>(string fieldNames);
     #endregion
 }
-public interface IMySqlBulkCreateDuplicateKeyUpdate : ICreated
+public interface IMySqlBulkCreateDuplicateKeyUpdate : IBulkCreated
 {
     #region UseAlias
     /// <summary>
