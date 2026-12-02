@@ -56,19 +56,24 @@ public class MySqlCreateVisitor : CreateVisitor
                 break;
             case ActionMode.Single:
                 var tableSegment = this.Tables[0];
+                if (tableSegment.TableShardingInfo != null && !tableSegment.IsSharding && tableSegment.ShardingTableGetter == null)
+                {
+                    if (tableSegment.TableShardingInfo.DependOnMembers == null || tableSegment.TableShardingInfo.DependOnMembers.Count == 0)
+                        throw new Exception($"实体表{tableSegment.EntityType.FullName}已设置分表，未指定分表，也未设置依赖字段无法确定分表，请使用UseTable/UseTableBy方法手动指定分表");
+                    if (this.deferredSegments.Count > 1)
+                    {
+                        this.IsNeedShardingValues = true;
+                        this.ShardingValues = new();
+                    }
+                }
+                var isNeedWithBy = false;
                 if (string.IsNullOrEmpty(this.FromSql))
                 {
                     this.ValuesBuilder = new();
-                    if (tableSegment.TableShardingInfo != null && !tableSegment.IsSharding && tableSegment.ShardingTableGetter == null)
-                    {
-                        if (tableSegment.TableShardingInfo.DependOnMembers == null || tableSegment.TableShardingInfo.DependOnMembers.Count == 0)
-                            throw new Exception($"实体表{tableSegment.EntityType.FullName}已设置分表，未指定分表，也未设置依赖字段无法确定分表，请使用UseTable/UseTableBy方法手动指定分表");
-                        if (this.deferredSegments.Count > 1)
-                        {
-                            this.IsNeedShardingValues = true;
-                            this.ShardingValues = new();
-                        }
-                    }
+                    isNeedWithBy = true;
+                }
+                if (this.deferredSegments != null && this.deferredSegments.Count > 0)
+                {
                     foreach (var deferredSegment in this.deferredSegments)
                     {
                         switch (deferredSegment.Type)
@@ -99,35 +104,11 @@ public class MySqlCreateVisitor : CreateVisitor
                                 break;
                         }
                     }
+                }
+                if (isNeedWithBy)
+                {
                     this.FromSql = $"({this.FieldsBuilder}) VALUES ({this.ValuesBuilder})";
                     this.ValuesBuilder.Clear();
-                }
-                else
-                {
-                    if (this.deferredSegments != null && this.deferredSegments.Count > 0)
-                    {
-                        foreach (var deferredSegment in this.deferredSegments)
-                        {
-                            switch (deferredSegment.Type)
-                            {
-                                case "SetObject":
-                                    this.VisitSetObject(deferredSegment.Value);
-                                    break;
-                                case "SetObjectExpr":
-                                    this.VisitSetObjectExpr(deferredSegment.Value);
-                                    break;
-                                case "SetField":
-                                    this.VisitSetField(deferredSegment.Value);
-                                    break;
-                                case "SetFieldExpr":
-                                    this.VisitSetFieldExpr(deferredSegment.Value);
-                                    break;
-                                case "SetFieldExprs":
-                                    this.VisitSetFieldExprs(deferredSegment.Value);
-                                    break;
-                            }
-                        }
-                    }
                 }
                 var tableName = this.GetTableName(tableSegment);
                 if (this.IsReturnIdentity && (this.UpdateBuilder != null || this.OutputSql != null))

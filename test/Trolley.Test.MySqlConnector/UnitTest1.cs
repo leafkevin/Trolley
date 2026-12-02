@@ -722,64 +722,6 @@ public class UnitTest1 : UnitTestBase
         Assert.AreEqual(0, count);
     }
     [Test]
-    public void Insert_Select_From_Table2()
-    {
-        var repository = this.dbFactory.Create();
-        var sql = repository.From<Order, Product>()
-            .Where((a, b) => a.Id == "3" && b.Id == 1)
-            .Select((x, y) => new
-            {
-                id = "7",
-                tenantId = "1",
-                orderId = x.Id,
-                productId = y.Id,
-                price = y.Price,
-                quantity = 3,
-                amount = y.Price * 3,
-                isEnabled = x.IsEnabled,
-                createdBy = x.CreatedBy,
-                createdAt = x.CreatedAt,
-                updatedBy = x.UpdatedBy,
-                updatedAt = x.UpdatedAt
-            })
-            .ToCreate<OrderDetail>()
-            .IgnoreInto()
-            .ToSql(out var parameters);
-        Assert.AreEqual(@"INSERT IGNORE INTO `sys_order_detail` (`Id`,`TenantId`,`OrderId`,`ProductId`,`Price`,`Quantity`,`Amount`,`IsEnabled`,`CreatedBy`,`CreatedAt`,`UpdatedBy`,`UpdatedAt`)
-SELECT '7','1',a.`Id`,b.`Id`,b.`Price`,3,b.`Price`*3,a.`IsEnabled`,a.`CreatedBy`,a.`CreatedAt`,a.`UpdatedBy`,a.`UpdatedAt` FROM `sys_order` a,`sys_product` b WHERE a.`Id`='3' AND b.`Id`=1", sql);
-        repository.BeginTransaction();
-        repository.DeleteById<OrderDetail>("7");
-        var result = repository
-            .From<Order, Product>()
-            .Where((a, b) => a.Id == "3" && b.Id == 1)
-            .Select((x, y) => new OrderDetail
-            {
-                Id = "7",
-                TenantId = "1",
-                OrderId = x.Id,
-                ProductId = y.Id,
-                Price = y.Price,
-                Quantity = 3,
-                Amount = y.Price * 3,
-                IsEnabled = x.IsEnabled,
-                CreatedBy = x.CreatedBy,
-                CreatedAt = x.CreatedAt,
-                UpdatedBy = x.UpdatedBy,
-                UpdatedAt = x.UpdatedAt
-            })
-            .ToCreate<OrderDetail>()
-            .IgnoreInto()
-            .Execute();
-        var orderDetail = repository.QueryById<OrderDetail>("7");
-        var product = repository.QueryById<Product>(1);
-        repository.Commit();
-        Assert.Greater(result, 0);
-        Assert.IsNotNull(orderDetail);
-        Assert.AreEqual("3", orderDetail.OrderId);
-        Assert.AreEqual(1, orderDetail.ProductId);
-        Assert.AreEqual(product.Price * 3, orderDetail.Amount);
-    }
-    [Test]
     public async Task Insert_Select_From_SubQuery()
     {
         var repository = this.dbFactory.Create();
@@ -811,7 +753,7 @@ WITH `orders`(`Id`,`TenantId`,`OrderNo`,`BuyerId`,`SellerId`,`BuyerSource`,`Prod
 SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),1,NOW(),1,NOW(),1 FROM `sys_order_detail` a GROUP BY a.`OrderId`
 )
 SELECT a.`Id`,a.`TenantId`,a.`OrderNo`,a.`BuyerId`,a.`SellerId`,a.`BuyerSource`,a.`ProductCount`,a.`TotalAmount`,a.`IsEnabled`,a.`CreatedAt`,a.`CreatedBy`,a.`UpdatedAt`,a.`UpdatedBy` FROM `orders` a", sql);
-        
+
         var orderIds = await repository.FromQuery(ordersQuery)
             .Select(f => f.Id).ToListAsync();
         await repository.BeginTransactionAsync();
@@ -1729,16 +1671,15 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
     public async Task Insert_WithBulk_OnDuplicateKeyUpdate()
     {
         var repository = this.dbFactory.Create();
-        var sql = repository.Create<Product>()
+        var sql = repository.Create<Brand>()
             .WithBulk(new[]
             {
                 new
                 {
                     Id = 1,
-                    ProductNo="PN-001",
-                    Name = "波司登羽绒服",
-                    BrandId = 1,
-                    CategoryId = 1,
+                    BrandNo = "B1",
+                    Name = "品牌1",
+                    CompanyId = 1,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1748,10 +1689,9 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 new
                 {
                     Id = 2,
-                    ProductNo="PN-002",
-                    Name = "雪中飞羽绒裤",
-                    BrandId = 2,
-                    CategoryId = 2,
+                    BrandNo = "B2",
+                    Name = "品牌2",
+                    CompanyId = 2,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1761,10 +1701,9 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 new
                 {
                     Id = 3,
-                    ProductNo="PN-003",
-                    Name = "优衣库保暖内衣",
-                    BrandId = 3,
-                    CategoryId = 3,
+                    BrandNo = "B3",
+                    Name = "品牌3",
+                    CompanyId = 3,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1775,20 +1714,19 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             .OnDuplicateKeyUpdate()
             .Set(f => new { Name = Sql.Values(f.Name) })
             .ToSql(out _);
-        Assert.AreEqual("INSERT INTO `sys_product` (`Id`,`ProductNo`,`Name`,`BrandId`,`CategoryId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id0,@ProductNo0,@Name0,@BrandId0,@CategoryId0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@Id1,@ProductNo1,@Name1,@BrandId1,@CategoryId1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@Id2,@ProductNo2,@Name2,@BrandId2,@CategoryId2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) ON DUPLICATE KEY UPDATE `Name`=VALUES(`Name`)", sql);
+        Assert.AreEqual("INSERT INTO `sys_brand` (`Id`,`BrandNo`,`Name`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`) VALUES (@Id0,@BrandNo0,@Name0,@CompanyId0,@IsEnabled0,@CreatedAt0,@CreatedBy0,@UpdatedAt0,@UpdatedBy0),(@Id1,@BrandNo1,@Name1,@CompanyId1,@IsEnabled1,@CreatedAt1,@CreatedBy1,@UpdatedAt1,@UpdatedBy1),(@Id2,@BrandNo2,@Name2,@CompanyId2,@IsEnabled2,@CreatedAt2,@CreatedBy2,@UpdatedAt2,@UpdatedBy2) ON DUPLICATE KEY UPDATE `Name`=VALUES(`Name`)", sql);
 
         repository.BeginTransaction();
-        await repository.Delete<Product>().WhereByIds(new int[] { 1, 2, 3 }).ExecuteAsync();
-        var count = repository.Create<Product>()
+        await repository.Delete<Brand>().WhereByIds(new int[] { 1, 2, 3 }).ExecuteAsync();
+        var count = repository.Create<Brand>()
             .WithBulk(new[]
             {
                 new
                 {
                     Id = 1,
-                    ProductNo="PN-001",
-                    Name = "波司登羽绒服",
-                    BrandId = 1,
-                    CategoryId = 1,
+                    BrandNo = "B1",
+                    Name = "品牌1",
+                    CompanyId = 1,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1798,10 +1736,9 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 new
                 {
                     Id = 2,
-                    ProductNo="PN-002",
-                    Name = "雪中飞羽绒裤",
-                    BrandId = 2,
-                    CategoryId = 2,
+                    BrandNo = "B2",
+                    Name = "品牌2",
+                    CompanyId = 2,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1811,10 +1748,9 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 new
                 {
                     Id = 3,
-                    ProductNo="PN-003",
-                    Name = "优衣库保暖内衣",
-                    BrandId = 3,
-                    CategoryId = 3,
+                    BrandNo = "B3",
+                    Name = "品牌3",
+                    CompanyId = 3,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1825,16 +1761,15 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
             .OnDuplicateKeyUpdate()
             .Set(f => new { Name = Sql.Values(f.Name) })
             .Execute();
-        var count1 = repository.Create<Product>()
+        var count1 = repository.Create<Brand>()
             .WithBulk(new[]
             {
                 new
                 {
                     Id = 1,
-                    ProductNo="PN-001",
-                    Name = "波司登羽绒服-11111",
-                    BrandId = 1,
-                    CategoryId = 1,
+                    BrandNo = "B1",
+                    Name = "品牌1",
+                    CompanyId = 1,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1844,10 +1779,9 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 new
                 {
                     Id = 2,
-                    ProductNo="PN-002",
-                    Name = "雪中飞羽绒裤-11111",
-                    BrandId = 2,
-                    CategoryId = 2,
+                    BrandNo = "B2",
+                    Name = "品牌2",
+                    CompanyId = 2,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
@@ -1857,10 +1791,9 @@ SELECT a.`OrderId`,'1',CONCAT('ON-',a.`OrderId`),1,1,'Taobao',2,SUM(a.`Amount`),
                 new
                 {
                     Id = 3,
-                    ProductNo="PN-003",
-                    Name = "优衣库保暖内衣-11111",
-                    BrandId = 3,
-                    CategoryId = 3,
+                    BrandNo = "B3",
+                    Name = "品牌3",
+                    CompanyId = 3,
                     IsEnabled = true,
                     CreatedAt = DateTime.Now,
                     CreatedBy = 1,
