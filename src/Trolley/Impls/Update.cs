@@ -31,9 +31,9 @@ public class Update : DialectProvider, IUpdate
         this.Visitor.UseTable(this.Visitor.Tables[0], tableNames);
         return this;
     }
-    public virtual IUpdate UseTableBy(params object[] fieldValues)
+    public virtual IUpdate UseTableBy(params object[] memberValues)
     {
-        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables[0], fieldValues);
+        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables[0], memberValues);
         return this;
     }
     public virtual IUpdate UseTable(Func<object, string> tableNameGetter)
@@ -41,9 +41,9 @@ public class Update : DialectProvider, IUpdate
         this.Visitor.UseTable(this.Visitor.Tables[0], tableNameGetter);
         return this;
     }
-    public virtual IUpdate UseTableByRange(params object[] fieldValues)
+    public virtual IUpdate UseTableByRange(params object[] memberValues)
     {
-        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables[0], fieldValues);
+        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables[0], memberValues);
         return this;
     }
     #endregion
@@ -80,17 +80,15 @@ public class Update : DialectProvider, IUpdate
         }
         return this.ormProvider.NewContinuedUpdate(this.DbContext, this.Visitor);
     }
-    public virtual IContinuedUpdate Set(string fieldName, object fieldValue)
-        => this.Set(true, fieldName, fieldValue);
-    public virtual IContinuedUpdate Set(bool condition, string fieldName, object fieldValue)
+    public virtual IContinuedUpdate Set(string memberName, object memberValue)
+        => this.Set(true, memberName, memberValue);
+    public virtual IContinuedUpdate Set(bool condition, string memberName, object memberValue)
     {
         if (condition)
         {
-            if (string.IsNullOrEmpty(fieldName))
-                throw new ArgumentNullException(nameof(fieldName));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
-            this.Visitor.SetField(fieldName, fieldValue);
+            if (string.IsNullOrEmpty(memberName))
+                throw new ArgumentNullException(nameof(memberName));
+            this.Visitor.SetField(memberName, memberValue);
         }
         return this.ormProvider.NewContinuedUpdate(this.DbContext, this.Visitor);
     }
@@ -174,10 +172,7 @@ public class Updated : DialectProvider, IUpdated
 
                         if (index >= bulkCount)
                         {
-                            command.CommandText = builder.ToString();
-                            if (this.interceptor != null)
-                                command = this.interceptor.CommandInitialized(command);
-
+                            this.Initialize(command, builder.ToString());
                             result += command.ExecuteNonQuery();
                             command.Parameters.Clear();
                             fixedSqlSetter?.Invoke(command.Parameters);
@@ -208,10 +203,7 @@ public class Updated : DialectProvider, IUpdated
                         index++;
                         if (index >= bulkCount)
                         {
-                            command.CommandText = builder.ToString();
-                            if (this.interceptor != null)
-                                command = this.interceptor.CommandInitialized(command);
-
+                            this.Initialize(command, builder.ToString());
                             result += command.ExecuteNonQuery();
                             command.Parameters.Clear();
                             fixedSqlSetter?.Invoke(command.Parameters);
@@ -220,21 +212,15 @@ public class Updated : DialectProvider, IUpdated
                         }
                     }
                 }
-
                 if (index > 0)
                 {
-                    command.CommandText = builder.ToString();
-                    if (this.interceptor != null)
-                        command = this.interceptor.CommandInitialized(command);
+                    this.Initialize(command, builder.ToString());
                     result += command.ExecuteNonQuery();
                 }
                 builder.Clear();
                 break;
             default:
-                command.CommandText = this.Visitor.BuildSql(out _);
-                if (this.interceptor != null)
-                    command = this.interceptor.CommandInitialized(command);
-
+                this.Initialize(command, this.Visitor.BuildSql(out _));
                 connection.Open();
                 result = command.ExecuteNonQuery();
                 break;
@@ -274,10 +260,7 @@ public class Updated : DialectProvider, IUpdated
 
                         if (index >= bulkCount)
                         {
-                            command.CommandText = builder.ToString();
-                            if (this.interceptor != null)
-                                command = this.interceptor.CommandInitialized(command);
-
+                            this.Initialize(command, builder.ToString());
                             result += await command.ExecuteNonQueryAsync(cancellationToken);
                             command.Parameters.Clear();
                             fixedSqlSetter?.Invoke(command.Parameters);
@@ -308,10 +291,7 @@ public class Updated : DialectProvider, IUpdated
                         index++;
                         if (index >= bulkCount)
                         {
-                            command.CommandText = builder.ToString();
-                            if (this.interceptor != null)
-                                command = this.interceptor.CommandInitialized(command);
-
+                            this.Initialize(command, builder.ToString());
                             result += await command.ExecuteNonQueryAsync(cancellationToken);
                             command.Parameters.Clear();
                             fixedSqlSetter?.Invoke(command.Parameters);
@@ -322,19 +302,13 @@ public class Updated : DialectProvider, IUpdated
                 }
                 if (index > 0)
                 {
-                    command.CommandText = builder.ToString();
-                    if (this.interceptor != null)
-                        command = this.interceptor.CommandInitialized(command);
-
+                    this.Initialize(command, builder.ToString());
                     result += await command.ExecuteNonQueryAsync(cancellationToken);
                 }
                 builder.Clear();
                 break;
             default:
-                command.CommandText = this.Visitor.BuildSql(out _);
-                if (this.interceptor != null)
-                    command = this.interceptor.CommandInitialized(command);
-
+                this.Initialize(command, this.Visitor.BuildSql(out _));
                 await connection.OpenAsync(cancellationToken);
                 result = await command.ExecuteNonQueryAsync(cancellationToken);
                 break;
@@ -364,40 +338,51 @@ public class ContinuedUpdate : Updated, IContinuedUpdate
     #endregion
 
     #region Set
-    public virtual IContinuedUpdate Set(string fieldName, object fieldValue)
-        => this.Set(true, fieldName, fieldValue);
-    public virtual IContinuedUpdate Set(bool condition, string fieldName, object fieldValue)
+    public virtual IContinuedUpdate Set(bool condition, object updateObj)
     {
         if (condition)
         {
-            if (string.IsNullOrEmpty(fieldName))
-                throw new ArgumentNullException(nameof(fieldName));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
-            this.Visitor.SetField(fieldName, fieldValue);
+            if (updateObj == null)
+                throw new ArgumentNullException(nameof(updateObj));
+            var type = updateObj.GetType();
+            if (!type.IsEntityType(out _))
+                throw new NotSupportedException("Set方法参数setObj支持实体类对象，不支持基础类型，可以是匿名对、命名对象或是字典");
+            this.Visitor.SetObject(updateObj);
+        }
+        return this.ormProvider.NewContinuedUpdate(this.DbContext, this.Visitor);
+    }
+    public virtual IContinuedUpdate Set(string memberName, object memberValue)
+        => this.Set(true, memberName, memberValue);
+    public virtual IContinuedUpdate Set(bool condition, string memberName, object memberValue)
+    {
+        if (condition)
+        {
+            if (string.IsNullOrEmpty(memberName))
+                throw new ArgumentNullException(nameof(memberName));
+            this.Visitor.SetField(memberName, memberValue);
         }
         return this.ormProvider.NewContinuedUpdate(this.DbContext, this.Visitor);
     }
     #endregion
 
     #region IgnoreFields
-    public virtual IContinuedUpdate IgnoreFields(params string[] fieldNames)
+    public virtual IContinuedUpdate IgnoreFields(params string[] memberNames)
     {
-        if (fieldNames == null)
-            throw new ArgumentNullException(nameof(fieldNames));
+        if (memberNames == null)
+            throw new ArgumentNullException(nameof(memberNames));
 
-        this.Visitor.IgnoreFields(fieldNames);
+        this.Visitor.IgnoreFields(memberNames);
         return this;
     }
     #endregion
 
     #region OnlyFields
-    public virtual IContinuedUpdate OnlyFields(params string[] fieldNames)
+    public virtual IContinuedUpdate OnlyFields(params string[] memberNames)
     {
-        if (fieldNames == null)
-            throw new ArgumentNullException(nameof(fieldNames));
+        if (memberNames == null)
+            throw new ArgumentNullException(nameof(memberNames));
 
-        this.Visitor.OnlyFields(fieldNames);
+        this.Visitor.OnlyFields(memberNames);
         return this;
     }
     #endregion
@@ -518,40 +503,40 @@ public class BulkContinuedUpdate : Updated, IBulkContinuedUpdate
         }
         return this.ormProvider.NewBulkContinuedUpdate(this.DbContext, this.Visitor);
     }
-    public virtual IBulkContinuedUpdate Set(string fieldName, object fieldValue)
-        => this.Set(true, fieldName, fieldValue);
-    public virtual IBulkContinuedUpdate Set(bool condition, string fieldName, object fieldValue)
+    public virtual IBulkContinuedUpdate Set(string memberName, object memberValue)
+        => this.Set(true, memberName, memberValue);
+    public virtual IBulkContinuedUpdate Set(bool condition, string memberName, object memberValue)
     {
         if (condition)
         {
-            if (string.IsNullOrEmpty(fieldName))
-                throw new ArgumentNullException(nameof(fieldName));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
-            this.Visitor.SetField(fieldName, fieldValue);
+            if (string.IsNullOrEmpty(memberName))
+                throw new ArgumentNullException(nameof(memberName));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
+            this.Visitor.SetField(memberName, memberValue);
         }
         return this.ormProvider.NewBulkContinuedUpdate(this.DbContext, this.Visitor);
     }
     #endregion
 
     #region IgnoreFields
-    public virtual IBulkContinuedUpdate IgnoreFields(params string[] fieldNames)
+    public virtual IBulkContinuedUpdate IgnoreFields(params string[] memberNames)
     {
-        if (fieldNames == null)
-            throw new ArgumentNullException(nameof(fieldNames));
+        if (memberNames == null)
+            throw new ArgumentNullException(nameof(memberNames));
 
-        this.Visitor.IgnoreFields(fieldNames);
+        this.Visitor.IgnoreFields(memberNames);
         return this;
     }
     #endregion
 
     #region OnlyFields
-    public virtual IBulkContinuedUpdate OnlyFields(params string[] fieldNames)
+    public virtual IBulkContinuedUpdate OnlyFields(params string[] memberNames)
     {
-        if (fieldNames == null)
-            throw new ArgumentNullException(nameof(fieldNames));
+        if (memberNames == null)
+            throw new ArgumentNullException(nameof(memberNames));
 
-        this.Visitor.OnlyFields(fieldNames);
+        this.Visitor.OnlyFields(memberNames);
         return this;
     }
     #endregion
@@ -649,9 +634,9 @@ public class Update<TEntity> : Update, IUpdate<TEntity>
         base.UseTable(tableNames);
         return this;
     }
-    public new IUpdate<TEntity> UseTableBy(params object[] fieldValues)
+    public new IUpdate<TEntity> UseTableBy(params object[] memberValues)
     {
-        base.UseTableBy(fieldValues);
+        base.UseTableBy(memberValues);
         return this;
     }
     public new IUpdate<TEntity> UseTable(Func<object, string> tableNameGetter)
@@ -659,9 +644,9 @@ public class Update<TEntity> : Update, IUpdate<TEntity>
         base.UseTable(tableNameGetter);
         return this;
     }
-    public new IUpdate<TEntity> UseTableByRange(params object[] fieldValues)
+    public new IUpdate<TEntity> UseTableByRange(params object[] memberValues)
     {
-        base.UseTableByRange(fieldValues);
+        base.UseTableByRange(memberValues);
         return this;
     }
     #endregion
@@ -690,28 +675,28 @@ public class Update<TEntity> : Update, IUpdate<TEntity>
         base.Set(condition, updateObj);
         return this.ormProvider.NewContinuedUpdate<TEntity>(this.DbContext, this.Visitor);
     }
-    public new IContinuedUpdate<TEntity> Set(string fieldName, object fieldValue)
-        => this.Set(true, fieldName, fieldValue);
-    public new IContinuedUpdate<TEntity> Set(bool condition, string fieldName, object fieldValue)
+    public new IContinuedUpdate<TEntity> Set(string memberName, object memberValue)
+        => this.Set(true, memberName, memberValue);
+    public new IContinuedUpdate<TEntity> Set(bool condition, string memberName, object memberValue)
     {
-        base.Set(condition, fieldName, fieldValue);
+        base.Set(condition, memberName, memberValue);
         return this.ormProvider.NewContinuedUpdate<TEntity>(this.DbContext, this.Visitor);
     }
 
-    public IContinuedUpdate<TEntity> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
-        => this.Set(true, fieldSelector, fieldValue);
-    public IContinuedUpdate<TEntity> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
+    public IContinuedUpdate<TEntity> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
+        => this.Set(true, fieldSelector, memberValue);
+    public IContinuedUpdate<TEntity> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
     {
         if (condition)
         {
             if (fieldSelector == null)
                 throw new ArgumentNullException(nameof(fieldSelector));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
             if (!this.Visitor.IsMemberVisit(fieldSelector.Body))
                 throw new NotSupportedException($"不支持的表达式{nameof(fieldSelector)},只支持MemberAccess类型表达式");
 
-            this.Visitor.SetField(fieldSelector, fieldValue);
+            this.Visitor.SetField(fieldSelector, memberValue);
         }
         return this.ormProvider.NewContinuedUpdate<TEntity>(this.DbContext, this.Visitor);
     }
@@ -854,28 +839,28 @@ public class ContinuedUpdate<TEntity> : ContinuedUpdate, IContinuedUpdate<TEntit
     #endregion
 
     #region Set
-    public new IContinuedUpdate<TEntity> Set(string fieldName, object fieldValue)
-        => this.Set(true, fieldName, fieldValue);
-    public new IContinuedUpdate<TEntity> Set(bool condition, string fieldName, object fieldValue)
+    public new IContinuedUpdate<TEntity> Set(string memberName, object memberValue)
+        => this.Set(true, memberName, memberValue);
+    public new IContinuedUpdate<TEntity> Set(bool condition, string memberName, object memberValue)
     {
-        base.Set(condition, fieldName, fieldValue);
+        base.Set(condition, memberName, memberValue);
         return this;
     }
 
-    public virtual IContinuedUpdate<TEntity> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
-        => this.Set(true, fieldSelector, fieldValue);
-    public virtual IContinuedUpdate<TEntity> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
+    public virtual IContinuedUpdate<TEntity> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
+        => this.Set(true, fieldSelector, memberValue);
+    public virtual IContinuedUpdate<TEntity> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
     {
         if (condition)
         {
             if (fieldSelector == null)
                 throw new ArgumentNullException(nameof(fieldSelector));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
             if (!this.Visitor.IsMemberVisit(fieldSelector.Body))
                 throw new NotSupportedException($"不支持的表达式{nameof(fieldSelector)},只支持MemberAccess类型表达式");
 
-            this.Visitor.SetField(fieldSelector, fieldValue);
+            this.Visitor.SetField(fieldSelector, memberValue);
         }
         return this;
     }
@@ -917,9 +902,9 @@ public class ContinuedUpdate<TEntity> : ContinuedUpdate, IContinuedUpdate<TEntit
     #endregion
 
     #region IgnoreFields
-    public new IContinuedUpdate<TEntity> IgnoreFields(params string[] fieldNames)
+    public new IContinuedUpdate<TEntity> IgnoreFields(params string[] memberNames)
     {
-        base.IgnoreFields(fieldNames);
+        base.IgnoreFields(memberNames);
         return this;
     }
     public virtual IContinuedUpdate<TEntity> IgnoreFields<TFields>(Expression<Func<TEntity, TFields>> fieldsSelector)
@@ -935,9 +920,9 @@ public class ContinuedUpdate<TEntity> : ContinuedUpdate, IContinuedUpdate<TEntit
     #endregion
 
     #region OnlyFields
-    public new IContinuedUpdate<TEntity> OnlyFields(params string[] fieldNames)
+    public new IContinuedUpdate<TEntity> OnlyFields(params string[] memberNames)
     {
-        base.OnlyFields(fieldNames);
+        base.OnlyFields(memberNames);
         return this;
     }
     public virtual IContinuedUpdate<TEntity> OnlyFields<TFields>(Expression<Func<TEntity, TFields>> fieldsSelector)
@@ -1076,27 +1061,27 @@ public class BulkContinuedUpdate<TEntity> : BulkContinuedUpdate, IBulkContinuedU
         base.Set(condition, updateObj);
         return this;
     }
-    public new IBulkContinuedUpdate<TEntity> Set(string fieldName, object fieldValue)
-        => this.Set(true, fieldName, fieldValue);
-    public new IBulkContinuedUpdate<TEntity> Set(bool condition, string fieldName, object fieldValue)
+    public new IBulkContinuedUpdate<TEntity> Set(string memberName, object memberValue)
+        => this.Set(true, memberName, memberValue);
+    public new IBulkContinuedUpdate<TEntity> Set(bool condition, string memberName, object memberValue)
     {
-        base.Set(condition, fieldName, fieldValue);
+        base.Set(condition, memberName, memberValue);
         return this;
     }
-    public virtual IBulkContinuedUpdate<TEntity> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
-        => this.Set(true, fieldSelector, fieldValue);
-    public virtual IBulkContinuedUpdate<TEntity> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
+    public virtual IBulkContinuedUpdate<TEntity> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
+        => this.Set(true, fieldSelector, memberValue);
+    public virtual IBulkContinuedUpdate<TEntity> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
     {
         if (condition)
         {
             if (fieldSelector == null)
                 throw new ArgumentNullException(nameof(fieldSelector));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
             if (!this.Visitor.IsMemberVisit(fieldSelector.Body))
                 throw new NotSupportedException($"不支持的表达式{nameof(fieldSelector)},只支持MemberAccess类型表达式");
 
-            this.Visitor.SetField(fieldSelector, fieldValue);
+            this.Visitor.SetField(fieldSelector, memberValue);
         }
         return this;
     }
@@ -1118,9 +1103,9 @@ public class BulkContinuedUpdate<TEntity> : BulkContinuedUpdate, IBulkContinuedU
     #endregion
 
     #region IgnoreFields
-    public new IBulkContinuedUpdate<TEntity> IgnoreFields(params string[] fieldNames)
+    public new IBulkContinuedUpdate<TEntity> IgnoreFields(params string[] memberNames)
     {
-        base.IgnoreFields(fieldNames);
+        base.IgnoreFields(memberNames);
         return this;
     }
     public virtual IBulkContinuedUpdate<TEntity> IgnoreFields<TFields>(Expression<Func<TEntity, TFields>> fieldsSelector)
@@ -1136,9 +1121,9 @@ public class BulkContinuedUpdate<TEntity> : BulkContinuedUpdate, IBulkContinuedU
     #endregion
 
     #region OnlyFields
-    public new IBulkContinuedUpdate<TEntity> OnlyFields(params string[] fieldNames)
+    public new IBulkContinuedUpdate<TEntity> OnlyFields(params string[] memberNames)
     {
-        base.IgnoreFields(fieldNames);
+        base.IgnoreFields(memberNames);
         return this;
     }
     public virtual IBulkContinuedUpdate<TEntity> OnlyFields<TFields>(Expression<Func<TEntity, TFields>> fieldsSelector)
@@ -1319,9 +1304,9 @@ public class UpdateJoin<TEntity, T1> : Updated, IUpdateJoin<TEntity, T1>
         this.Visitor.UseTable(this.Visitor.Tables.Last(), tableNames);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1> UseTableBy(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1> UseTableBy(params object[] memberValues)
     {
-        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     public virtual IUpdateJoin<TEntity, T1> UseTable(Func<object, string> tableNameGetter)
@@ -1334,9 +1319,9 @@ public class UpdateJoin<TEntity, T1> : Updated, IUpdateJoin<TEntity, T1>
         this.Visitor.UseTableMap(this.Visitor.Tables.Last(), tableNameGetter);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1> UseTableByRange(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1> UseTableByRange(params object[] memberValues)
     {
-        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     #endregion
@@ -1392,20 +1377,20 @@ public class UpdateJoin<TEntity, T1> : Updated, IUpdateJoin<TEntity, T1>
         }
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
-        => this.Set(true, fieldSelector, fieldValue);
-    public virtual IUpdateJoin<TEntity, T1> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
+    public virtual IUpdateJoin<TEntity, T1> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
+        => this.Set(true, fieldSelector, memberValue);
+    public virtual IUpdateJoin<TEntity, T1> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
     {
         if (condition)
         {
             if (fieldSelector == null)
                 throw new ArgumentNullException(nameof(fieldSelector));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
             if (!this.Visitor.IsMemberVisit(fieldSelector.Body))
                 throw new NotSupportedException($"不支持的表达式{nameof(fieldSelector)},只支持MemberAccess类型表达式");
 
-            this.Visitor.SetField(fieldSelector, fieldValue);
+            this.Visitor.SetField(fieldSelector, memberValue);
         }
         return this;
     }
@@ -1529,9 +1514,9 @@ public class UpdateJoin<TEntity, T1, T2> : Updated, IUpdateJoin<TEntity, T1, T2>
         this.Visitor.UseTable(this.Visitor.Tables.Last(), tableNames);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2> UseTableBy(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1, T2> UseTableBy(params object[] memberValues)
     {
-        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     public virtual IUpdateJoin<TEntity, T1, T2> UseTable(Func<object, string> tableNameGetter)
@@ -1544,9 +1529,9 @@ public class UpdateJoin<TEntity, T1, T2> : Updated, IUpdateJoin<TEntity, T1, T2>
         this.Visitor.UseTableMap(this.Visitor.Tables.Last(), tableNameGetter);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2> UseTableByRange(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1, T2> UseTableByRange(params object[] memberValues)
     {
-        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     #endregion
@@ -1602,20 +1587,20 @@ public class UpdateJoin<TEntity, T1, T2> : Updated, IUpdateJoin<TEntity, T1, T2>
         }
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
-        => this.Set(true, fieldSelector, fieldValue);
-    public virtual IUpdateJoin<TEntity, T1, T2> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
+    public virtual IUpdateJoin<TEntity, T1, T2> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
+        => this.Set(true, fieldSelector, memberValue);
+    public virtual IUpdateJoin<TEntity, T1, T2> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
     {
         if (condition)
         {
             if (fieldSelector == null)
                 throw new ArgumentNullException(nameof(fieldSelector));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
             if (!this.Visitor.IsMemberVisit(fieldSelector.Body))
                 throw new NotSupportedException($"不支持的表达式{nameof(fieldSelector)},只支持MemberAccess类型表达式");
 
-            this.Visitor.SetField(fieldSelector, fieldValue);
+            this.Visitor.SetField(fieldSelector, memberValue);
         }
         return this;
     }
@@ -1739,9 +1724,9 @@ public class UpdateJoin<TEntity, T1, T2, T3> : Updated, IUpdateJoin<TEntity, T1,
         this.Visitor.UseTable(this.Visitor.Tables.Last(), tableNames);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3> UseTableBy(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3> UseTableBy(params object[] memberValues)
     {
-        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     public virtual IUpdateJoin<TEntity, T1, T2, T3> UseTable(Func<object, string> tableNameGetter)
@@ -1754,9 +1739,9 @@ public class UpdateJoin<TEntity, T1, T2, T3> : Updated, IUpdateJoin<TEntity, T1,
         this.Visitor.UseTableMap(this.Visitor.Tables.Last(), tableNameGetter);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3> UseTableByRange(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3> UseTableByRange(params object[] memberValues)
     {
-        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     #endregion
@@ -1812,20 +1797,20 @@ public class UpdateJoin<TEntity, T1, T2, T3> : Updated, IUpdateJoin<TEntity, T1,
         }
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
-        => this.Set(true, fieldSelector, fieldValue);
-    public virtual IUpdateJoin<TEntity, T1, T2, T3> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
+        => this.Set(true, fieldSelector, memberValue);
+    public virtual IUpdateJoin<TEntity, T1, T2, T3> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
     {
         if (condition)
         {
             if (fieldSelector == null)
                 throw new ArgumentNullException(nameof(fieldSelector));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
             if (!this.Visitor.IsMemberVisit(fieldSelector.Body))
                 throw new NotSupportedException($"不支持的表达式{nameof(fieldSelector)},只支持MemberAccess类型表达式");
 
-            this.Visitor.SetField(fieldSelector, fieldValue);
+            this.Visitor.SetField(fieldSelector, memberValue);
         }
         return this;
     }
@@ -1949,9 +1934,9 @@ public class UpdateJoin<TEntity, T1, T2, T3, T4> : Updated, IUpdateJoin<TEntity,
         this.Visitor.UseTable(this.Visitor.Tables.Last(), tableNames);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> UseTableBy(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> UseTableBy(params object[] memberValues)
     {
-        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> UseTable(Func<object, string> tableNameGetter)
@@ -1964,9 +1949,9 @@ public class UpdateJoin<TEntity, T1, T2, T3, T4> : Updated, IUpdateJoin<TEntity,
         this.Visitor.UseTableMap(this.Visitor.Tables.Last(), tableNameGetter);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> UseTableByRange(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> UseTableByRange(params object[] memberValues)
     {
-        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     #endregion
@@ -2022,20 +2007,20 @@ public class UpdateJoin<TEntity, T1, T2, T3, T4> : Updated, IUpdateJoin<TEntity,
         }
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
-        => this.Set(true, fieldSelector, fieldValue);
-    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
+        => this.Set(true, fieldSelector, memberValue);
+    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
     {
         if (condition)
         {
             if (fieldSelector == null)
                 throw new ArgumentNullException(nameof(fieldSelector));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
             if (!this.Visitor.IsMemberVisit(fieldSelector.Body))
                 throw new NotSupportedException($"不支持的表达式{nameof(fieldSelector)},只支持MemberAccess类型表达式");
 
-            this.Visitor.SetField(fieldSelector, fieldValue);
+            this.Visitor.SetField(fieldSelector, memberValue);
         }
         return this;
     }
@@ -2159,9 +2144,9 @@ public class UpdateJoin<TEntity, T1, T2, T3, T4, T5> : Updated, IUpdateJoin<TEnt
         this.Visitor.UseTable(this.Visitor.Tables.Last(), tableNames);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> UseTableBy(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> UseTableBy(params object[] memberValues)
     {
-        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableBy(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> UseTable(Func<object, string> tableNameGetter)
@@ -2174,9 +2159,9 @@ public class UpdateJoin<TEntity, T1, T2, T3, T4, T5> : Updated, IUpdateJoin<TEnt
         this.Visitor.UseTableMap(this.Visitor.Tables.Last(), tableNameGetter);
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> UseTableByRange(params object[] fieldValues)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> UseTableByRange(params object[] memberValues)
     {
-        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), fieldValues);
+        this.Visitor.UseTableByRange(TableUsageMode.WriteOnly, this.Visitor.Tables.Last(), memberValues);
         return this;
     }
     #endregion
@@ -2213,20 +2198,20 @@ public class UpdateJoin<TEntity, T1, T2, T3, T4, T5> : Updated, IUpdateJoin<TEnt
         }
         return this;
     }
-    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
-        => this.Set(true, fieldSelector, fieldValue);
-    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField fieldValue)
+    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> Set<TField>(Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
+        => this.Set(true, fieldSelector, memberValue);
+    public virtual IUpdateJoin<TEntity, T1, T2, T3, T4, T5> Set<TField>(bool condition, Expression<Func<TEntity, TField>> fieldSelector, TField memberValue)
     {
         if (condition)
         {
             if (fieldSelector == null)
                 throw new ArgumentNullException(nameof(fieldSelector));
-            if (fieldValue == null)
-                throw new ArgumentNullException(nameof(fieldValue));
+            if (memberValue == null)
+                throw new ArgumentNullException(nameof(memberValue));
             if (!this.Visitor.IsMemberVisit(fieldSelector.Body))
                 throw new NotSupportedException($"不支持的表达式{nameof(fieldSelector)},只支持MemberAccess类型表达式");
 
-            this.Visitor.SetField(fieldSelector, fieldValue);
+            this.Visitor.SetField(fieldSelector, memberValue);
         }
         return this;
     }

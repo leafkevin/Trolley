@@ -14,13 +14,19 @@ namespace Trolley;
 public interface IUpdate
 {
     #region Properties
+    /// <summary>
+    /// DbContext对象
+    /// </summary>
     DbContext DbContext { get; }
+    /// <summary>
+    /// Visitor对象
+    /// </summary>
     IUpdateVisitor Visitor { get; }
     #endregion
 
     #region Sharding
     /// <summary>
-    /// 直接指定当前表分表名，完整的表名，如：.UseTable("sys_order_202001")，.UseTable("sys_order_202001", "sys_order_202002")
+    /// 手动指定分表名，如：.UseTable("sys_order_202001")，.UseTable("sys_order_202001", "sys_order_202002")
     /// </summary>
     /// <param name="tableNames">多个表名，完整的表名，如：sys_order_202001，按月分表</param>
     /// <returns>返回更新对象</returns>
@@ -35,7 +41,7 @@ public interface IUpdate
     /// 手动指定分表名获取委托，执行委托获取分表名，更新对象的值自动更新对应分表中。参数是更新对象的值，返回值是分表名，如：.UseTable(insertObj =&gt; $"sys_user_{((User)insertObj).CreatedAt:yyyyMM}")
     /// </summary>
     /// <param name="tableNameGetter">分表名获取委托</param>
-    /// <returns>返回插入对象</returns>
+    /// <returns>返回更新对象</returns>
     IUpdate UseTable(Func<object, string> tableNameGetter);
     /// <summary>
     /// 手动指定分表范围规则参数值数组，手动指定<typeparamref name="TEntity"/>表分表名执行查询，参数值的顺序与配置的分表范围规则参数值数组元素顺序保持一致，最后两个字段值是范围值，并确保fieldValues[n-1] &lt;= fieldValues[n]，如：.UseTableByRange(DateTime.Now.AddDays(-7), DateTime.Now)
@@ -65,37 +71,35 @@ public interface IUpdate
 
     #region Set
     /// <summary>
-    /// 部分字段更新，updateObj对象中除主键、OnlyFields、IgnoreFields方法筛选后的剩下所有字段都将参与更新，匿名、命名对象都可以，需要配合where条件使用，如：
-    /// <code>.Set(new { Name = "kevin", SourceType = DBNull.Value }).Where(f =&gt; f.Id = 1); .Set(new User { Name = "kevin", SourceType = null });
-    /// SQL: SET `Name`=@Name,SourceType=@SourceType WHERE `Id`=@kId</code>
-    /// </summary>
-    /// <param name="updateObj">部分字段更新对象参数，包含想要更新的必需栏位值，updateObj对象内的栏位都将参与更新，可以是字典或是匿名对象或是现有命名对象</param>
+    /// 单条数据更新，未列出属性不更新，可以是命名对象、匿名对象或是字典类型对象，不可为null
+    /// <code>.Set(new { Name = "kevin", SourceType = DBNull.Value, ... })</code>
+	/// </summary>
+    /// <param name="updateObj">更新对象，可以是命名对象、匿名对象或是字典类型对象，未列出属性不更新，不可为null</param>
     /// <returns>返回更新对象</returns>
     IContinuedUpdate Set(object updateObj);
     /// <summary>
-    /// 判断condition布尔值，如果为true，使用更新对象updateObj部分字段更新，updateObj对象中除主键、OnlyFields、IgnoreFields方法筛选后的剩下所有字段都将参与更新，匿名、命名对象都可以，需要配合where条件使用，为false不更新，如：
-    /// <code>.Set(true, new { Id = 1, Name = "kevin", SourceType = DBNull.Value }).Where(f =&gt; f.Id = 1); .Set(true, new User { Name = "kevin", SourceType = null });
-    /// SQL: SET `Name`=@Name,SourceType=@SourceType WHERE `Id`=@kId</code>
+    /// 条件更新，条件condition为true时更新，未列出属性不更新，可以是命名对象、匿名对象或是字典类型对象，不可为null
+    /// <code>.Set(true, new { Id = 1, Name = "kevin", SourceType = DBNull.Value })</code>
     /// </summary>
-    /// <param name="condition">判断条件，为true时生效</param>
-    /// <param name="updateObj">部分字段更新对象参数，包含想要更新的必需栏位值，updateObj对象内的栏位都将参与更新，可以是字典或是匿名对象或是现有命名对象</param>
+    /// <param name="condition">判断条件，为true时更新</param>
+    /// <param name="updateObj">更新对象，可以是命名对象、匿名对象或是字典类型对象，未列出属性不插入，不可为null</param>
     /// <returns>返回更新对象</returns>
     IContinuedUpdate Set(bool condition, object updateObj);
     /// <summary>
-    /// 固定值单字段更新，如：<code>.Set("OrderNo", "ON_111")</code>
+    /// 单字段更新，<code>.Set("OrderNo", "ON_111")</code>
     /// </summary>
-    /// <param name="fieldName">字段名称</param>
-    /// <param name="fieldValue">字段值，固定值</param>
+    /// <param name="memberName">属性名称，entityType类型中属性名称</param>
+    /// <param name="memberValue">属性值</param>
     /// <returns>返回更新对象</returns>
-    IContinuedUpdate Set(string fieldName, object fieldValue);
+    IContinuedUpdate Set(string memberName, object memberValue);
     /// <summary>
-    /// 固定值单字段更新，如：<code>.Set(true, "OrderNo", "ON_111")</code>
+    /// 单字段条件更新，条件更新，条件condition为true时更新，如：<code>.Set(true, "OrderNo", "ON_111")</code>
     /// </summary>
-    /// <param name="condition">判断条件，为true时生效</param>
-    /// <param name="fieldName">字段名称</param>
-    /// <param name="fieldValue">字段值，固定值</param>
+    /// <param name="condition">判断条件，为true时更新</param>
+    /// <param name="memberName">属性名称，entityType类型中属性名称</param>
+    /// <param name="memberValue">属性值</param>
     /// <returns>返回更新对象</returns>
-    IContinuedUpdate Set(bool condition, string fieldName, object fieldValue);
+    IContinuedUpdate Set(bool condition, string memberName, object memberValue);
     #endregion
 
     #region SetBulk
@@ -120,7 +124,13 @@ public interface IUpdate
 public interface IUpdated
 {
     #region Properties
+    /// <summary>
+    /// 获取DbContext对象
+    /// </summary>
     DbContext DbContext { get; }
+    /// <summary>
+    /// 获取Visitor对象
+    /// </summary
     IUpdateVisitor Visitor { get; }
     #endregion
 
@@ -168,39 +178,47 @@ public interface IUpdated
 public interface IContinuedUpdate : IUpdated
 {
     #region Set
-    /// <summary>
-    /// 固定值单字段更新，如：<code>.Set("OrderNo", "ON_111")</code>
+	/// <summary>
+    /// 条件更新，条件condition为true时更新，未列出属性不更新，可以是命名对象、匿名对象或是字典类型对象，不可为null
+    /// <code>.Set(true, new { Id = 1, Name = "kevin", SourceType = DBNull.Value })</code>
     /// </summary>
-    /// <param name="fieldName">字段名称</param>
-    /// <param name="fieldValue">字段值，固定值</param>
+    /// <param name="condition">判断条件，为true时更新</param>
+    /// <param name="updateObj">更新对象，可以是命名对象、匿名对象或是字典类型对象，未列出属性不插入，不可为null</param>
     /// <returns>返回更新对象</returns>
-    IContinuedUpdate Set(string fieldName, object fieldValue);
+    IContinuedUpdate Set(bool condition, object updateObj);   
     /// <summary>
-    /// 固定值单字段更新，如：<code>.Set(true, "OrderNo", "ON_111")</code>
+    /// 单字段更新，<code>.Set("OrderNo", "ON_111")</code>
     /// </summary>
-    /// <param name="condition">判断条件，为true时生效</param>
-    /// <param name="fieldName">字段名称</param>
-    /// <param name="fieldValue">字段值，固定值</param>
+    /// <param name="memberName">属性名称，entityType类型中属性名称</param>
+    /// <param name="memberValue">属性值</param>
     /// <returns>返回更新对象</returns>
-    IContinuedUpdate Set(bool condition, string fieldName, object fieldValue);
+    IContinuedUpdate Set(string memberName, object memberValue);
+    /// <summary>
+    /// 单字段条件更新，条件更新，条件condition为true时更新，如：<code>.Set(true, "OrderNo", "ON_111")</code>
+    /// </summary>
+    /// <param name="condition">判断条件，为true时更新</param>
+    /// <param name="memberName">属性名称，entityType类型中属性名称</param>
+    /// <param name="memberValue">属性值</param>
+    /// <returns>返回更新对象</returns>
+    IContinuedUpdate Set(bool condition, string memberName, object memberValue);
     #endregion
 
     #region IgnoreFields
     /// <summary>
     /// 不更新指定字段，如：.IgnoreFields("Id","Age")
     /// </summary>
-    /// <param name="fieldNames">忽略更新的字段列表</param>
+    /// <param name="memberNames">忽略的属性名列表</param>
     /// <returns>返回更新对象</returns>
-    IContinuedUpdate IgnoreFields(params string[] fieldNames);
+    IContinuedUpdate IgnoreFields(params string[] memberNames);
     #endregion
 
     #region OnlyFields
     /// <summary>
-    /// 只更新指定字段，如：.OnlyFields("Name","Gender")
+    /// 指定更新字段，如：.OnlyFields("Name","Gender")
     /// </summary>
-    /// <param name="fieldNames">忽略更新的字段列表</param>
+    /// <param name="memberNames">只更新的属性名列表</param>
     /// <returns>返回更新对象</returns>
-    IContinuedUpdate OnlyFields(params string[] fieldNames);
+    IContinuedUpdate OnlyFields(params string[] memberNames);
     #endregion
 
     #region Where

@@ -11,8 +11,7 @@ namespace Trolley.Test.MySqlConnector;
 [TestFixture]
 public class UnitTest3 : UnitTestBase
 {
-    [SetUp]
-    public void Setup()
+    public UnitTest3()
     {
         var connectionString = "Server=localhost;Database=fengling;Uid=root;password=123456;charset=utf8mb4;AllowLoadLocalInfile=true";
         var builder = new OrmDbFactoryBuilder()

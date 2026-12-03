@@ -555,27 +555,25 @@ public interface IRepository
     /// <summary>
     /// 数据插入，可插入单条、多条，自动增长栏位不需要传入，未列出属性不插入，多条插入支持分批次完成，每次插入bulkCount条数，不支持分表
     /// <code>
-    /// .Create&lt;User&gt;(new { ... });
-    /// .Create&lt;Product&gt;(new []{ new { ... }, new { ... }, new { ... });
-    /// SQL: INSERT INTO [sys_product] ([ProductNo],[Name],...) VALUES (@ProductNo0,@Name0,...),(@ProductNo1,@Name1,...),(@ProductNo2,@Name2,...)...
+    /// .Create&lt;User&gt;new { Id = 1, Name = "kevin"});
+    /// .Create&lt;Product&gt;(new [] { new { Id = 1, Name = "kevin"}, new { Id = 2, Name = "cindy"} }, 200);
     /// </code>
     /// </summary>
     /// <typeparam name="TEntity">实体类型</typeparam>
-    /// <param name="insertObjs">插入对象，未列出属性不插入，可以是匿名对象、实体对象、字典等类型的IEnumerable类型，如：数组、列表、集合等</param>
-    /// <param name="bulkCount">单次插入最多的条数，根据插入对象大小找到最佳的设置阈值</param>
+    /// <param name="insertObjs">插入对象，未列出属性不插入，可以是命名对象、匿名对象或是字典类型对象等或是其对应的IEnumerable类型，如：数组、列表、集合等</param>
+    /// <param name="bulkCount">批量插入时，单次插入最多的条数，根据插入对象大小设置最佳的阈值</param>
     /// <returns>返回插入行数</returns>
     int Create<TEntity>(object insertObjs, int bulkCount = 500);
     /// <summary>
     /// 数据插入，可插入单条、多条，自动增长栏位不需要传入，未列出属性不插入，多条插入支持分批次完成，每次插入bulkCount条数，不支持分表
     /// <code>
-    /// .CreateAsync&lt;User&gt;(new { ... });
-    /// .CreateAsync&lt;Product&gt;(new []{ new { ... }, new { ... }, new { ... });
-    /// SQL: INSERT INTO [sys_product] ([ProductNo],[Name],...) VALUES (@ProductNo0,@Name0,...),(@ProductNo1,@Name1,...),(@ProductNo2,@Name2,...)...
+    /// .CreateAsync&lt;User&gt;(new { Id = 1, Name = "kevin"});
+    /// .CreateAsync&lt;Product&gt;(new [] { new { Id = 1, Name = "kevin"}, new { Id = 2, Name = "cindy"} }, 200);
     /// </code>
     /// </summary>
     /// <typeparam name="TEntity">实体类型</typeparam>
-    /// <param name="insertObjs">插入对象，未列出属性不插入，可以是匿名对象、实体对象、字典等类型的IEnumerable类型，如：数组、列表、集合等</param>
-    /// <param name="bulkCount">单次插入最多的条数，根据插入对象大小找到最佳的设置阈值</param>
+    /// <param name="insertObjs">插入对象，未列出属性不插入，可以是命名对象、匿名对象或是字典类型对象等或是其对应的IEnumerable类型，如：数组、列表、集合等</param>
+    /// <param name="bulkCount">批量插入时，单次插入最多的条数，根据插入对象大小设置最佳的阈值</param>
     /// <param name="cancellationToken">取消Token</param>
     /// <returns>返回插入行数</returns>
     Task<int> CreateAsync<TEntity>(object insertObjs, int bulkCount = 500, CancellationToken cancellationToken = default);
@@ -613,54 +611,40 @@ public interface IRepository
 
     #region Update
     /// <summary>
+    /// 创建<typeparamref name="entityType"/>类型匿名更新对象
+    /// </summary>
+    /// <param name="entityType"></param>
+    /// <returns>返回更新对象</returns>
+    IUpdate Update(Type entityType);
+    /// <summary>
     /// 创建TEntity类型更新对象
     /// </summary>
     /// <typeparam name="TEntity">更新实体类型</typeparam>
     /// <returns>返回更新对象</returns>
     IUpdate<TEntity> Update<TEntity>();
     /// <summary>
-    /// 单条数据更新，updateObj对象内除主键字段外与实体同名属性参与更新，必须包含主键字段，不支持分表，如：
-    /// <code>.Update&lt;User&gt;(new { Id = 1, Name = "kevin"});
-    /// SQL: UPDATE `sys_user` SET `Name`=@Name WHERE `Id`=@Id
-    /// </code>
-    /// </summary>
-    /// <param name="updateObj">更新对象，可以是匿名对象、实体对象、字典</param>
-    /// <returns>返回更新行数</returns> 
-    int Update<TEntity>(object updateObj);
-    /// <summary>
-    /// 单条数据更新，updateObj对象内除主键字段外与实体同名属性参与更新，必须包含主键字段，不支持分表，如：
+    /// 数据更新，可更新单条、多条，updateObjs单条对象内除主键字段外与实体同名属性参与更新，必须包含主键字段，分批次完成更新，每次更新bulkCount条数据，不支持分表，如：
     /// <code>
-    /// repository.Update&lt;User&gt;(new { Id = 1, Name = "kevin"});
-    /// SQL: UPDATE `sys_user` SET `Name`=@Name WHERE `Id`=@Id
+    /// .Update&lt;User&gt;(new { Id = 1, Name = "kevin"});
+    /// .Update&lt;User&gt;(new [] { new { Id = 1, Name = "kevin"}, new { Id = 2, Name = "cindy"} }, 200);
     /// </code>
     /// </summary>
-    /// <param name="updateObj">更新对象，可以是匿名对象、实体对象、字典</param>
+    /// <param name="updateObjs">更新对象，未列出属性不更新，可以是命名对象、匿名对象或是字典类型对象等或是其对应的IEnumerable类型，如：数组、列表、集合等</param>
+    /// <param name="bulkCount">批量更新时，单次更新最多的条数，根据更新对象大小找到最佳的设置阈值</param>
+    /// <returns>返回更新行数</returns> 
+    int Update<TEntity>(object updateObjs, int bulkCount = 500);
+    /// <summary>
+    /// 数据更新，可更新单条、多条，updateObjs单条对象内除主键字段外与实体同名属性参与更新，必须包含主键字段，分批次完成更新，每次更新bulkCount条数据，不支持分表，如：
+    /// <code>
+    /// .UpdateAsync&lt;User&gt;(new { Id = 1, Name = "kevin"});
+    /// .UpdateAsync&lt;User&gt;(new [] { new { Id = 1, Name = "kevin"}, new { Id = 2, Name = "cindy"} }, 200);
+    /// </code>
+    /// </summary>
+    /// <param name="updateObjs">更新对象，未列出属性不更新，可以是命名对象、匿名对象或是字典类型对象等或是其对应的IEnumerable类型，如：数组、列表、集合等</param>
+    /// <param name="bulkCount">批量更新时，单次更新最多的条数，根据更新对象大小找到最佳的设置阈值</param>
     /// <param name="cancellationToken">取消Token</param>
     /// <returns>返回更新行数</returns>
-    Task<int> UpdateAsync<TEntity>(object updateObj, CancellationToken cancellationToken = default);
-    /// <summary>
-    /// 多条数据更新，updateObjs单条对象内除主键字段外与实体同名属性参与更新，必须包含主键字段，分批次完成更新，每次更新bulkCount条数据，不支持分表，如：
-    /// <code>
-    /// repository.UpdateAsync&lt;User&gt;(new [] { new { Id = 1, Name = "kevin"}, new { Id = 2, Name = "cindy"} }, 200);
-    /// SQL: UPDATE `sys_user` SET `Name`=@Name0 WHERE `Id`=@Id0;UPDATE `sys_user` SET `Name`=@Name1 WHERE `Id`=@Id1
-    /// </code>
-    /// </summary>
-    /// <param name="updateObjs">更新对象，可以是匿名对象、实体对象、字典等类型的IEnumerable类型，如：数组、列表、集合等</param>
-    /// <param name="bulkCount">单次插入最多的条数，根据插入对象大小找到最佳的设置阈值</param>
-    /// <returns>返回更新行数</returns> 
-    int Update<TEntity>(IEnumerable updateObjs, int bulkCount);
-    /// <summary>
-    /// 多条数据更新，updateObjs单条对象内除主键字段外与实体同名属性参与更新，必须包含主键字段，分批次完成更新，每次更新bulkCount条数据，不支持分表，如：
-    /// <code>
-    /// repository.UpdateAsync&lt;User&gt;(new [] { new { Id = 1, Name = "kevin"}, new { Id = 2, Name = "cindy"} }, 200);
-    /// SQL: UPDATE `sys_user` SET `Name`=@Name0 WHERE `Id`=@Id0;UPDATE `sys_user` SET `Name`=@Name1 WHERE `Id`=@Id1
-    /// </code>
-    /// </summary>
-    /// <param name="updateObjs">更新对象，可以是匿名对象、实体对象、字典等类型的IEnumerable类型，如：数组、列表、集合等</param>
-    /// <param name="bulkCount">单次插入最多的条数，根据插入对象大小找到最佳的设置阈值</param>
-    /// <param name="cancellationToken">取消Token</param>
-    /// <returns>返回更新行数</returns>
-    Task<int> UpdateAsync<TEntity>(IEnumerable updateObjs, int bulkCount, CancellationToken cancellationToken = default);
+    Task<int> UpdateAsync<TEntity>(object updateObjs, int bulkCount = 500, CancellationToken cancellationToken = default);
     #endregion
 
     #region Delete

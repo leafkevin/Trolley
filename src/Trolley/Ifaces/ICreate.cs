@@ -66,14 +66,7 @@ public interface ICreate
     #region WithBy
     /// <summary>
     /// 单条数据插入，可多次调用，自动增长栏位不需要传入，未列出属性不插入
-    /// <code>
-    /// .WithBy(new
-    /// {
-    ///     Name = "leafkevin",
-    ///     Age = 25, ...
-    /// })
-    /// SQL: INSERT INTO `sys_user` (`Name`,`Age`, ...) VALUES(@Name,@Age, ...)
-    /// </code>
+    /// <code>.WithBy(new { Name = "leafkevin", Age = 25, ... })</code>
     /// </summary>
     /// <param name="insertObj">插入对象，可以是命名对象、匿名对象或是字典类型对象，未列出属性不插入，不可为null</param>
     /// <returns>返回插入对象</returns>
@@ -82,10 +75,9 @@ public interface ICreate
 
     #region WithBulk
     /// <summary>
-    /// 多条数据插入，自动增长栏位不需要传入，未列出属性不插入，分批次完成，每次插入bulkCount条数，
+    /// 多条数据插入，自动增长栏位不需要传入，未列出属性不插入，分批次完成，单次插入最多bulkCount条
     /// <code>
-    /// .WithBulk(new []{ new { ... }, new { ... }, new { ... })
-    /// INSERT INTO `sys_product` (`ProductNo`,`Name`, ...) VALUES (@ProductNo0,@Name0, ...),(@ProductNo1,@Name1, ...),(@ProductNo2,@Name2, ...)
+    /// .WithBulk(new []{ new { Name = "leafkevin", Age = 25, ... }, new { Name = "cindy", Age = 21, ... }, new { Name = "xiyuan", Age = 17, ... })
     /// </code>
     /// </summary>
     /// <param name="insertObjs">插入的对象集合</param>
