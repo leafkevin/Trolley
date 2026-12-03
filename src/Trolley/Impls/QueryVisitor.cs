@@ -224,29 +224,29 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
 
         //多分表场景只要没有Limit语句，不添加OrderBy语句，也不添加Offset语句
         //多分表场景有Limit语句，没有Offset语句，正常添加OrderBy语句
+        //当有多分表时，有排序，Select字段中，没有完全的排序字段，则需要补全所有排序字段
         if (hasOrderBy && !this.IsManyShardingTables)
         {
             builder.Clear();
-            //当有多分表时，有排序，Select字段中，没有完全的排序字段，则需要补全所有排序字段
-            int index = 0;
-            foreach (var orderByField in this.OrderByFields)
+            for (int i = 0; i < this.OrderByFields.Count; i++)
             {
+                var orderByField = this.OrderByFields[i];
                 var readerField = orderByField.Field;
                 var fieldName = readerField.Value.ToString();
                 //Select之前的OrderBy，优先使用Select后的ReaderField
                 if (!orderByField.IsReaderField && this.TryFindReaderFieldByValue(this.ReaderFields, fieldName, out var myReaderField))
                     readerField = myReaderField;
                 //OrderBy字段，优先使用SELECT字段别名
-                if (index > 0) builder.Append(',');
+                if (i > 0) builder.Append(',');
                 if (readerField.IsNeedAlias)
                     builder.Append(readerField.AliasName);
                 else builder.Append(fieldName);
                 if (!string.IsNullOrEmpty(orderByField.Suffix))
                     builder.Append(orderByField.Suffix);
-                index++;
             }
             orderBy = $"ORDER BY {builder.ToString()}";
         }
+
         builder.Clear();
         if (!string.IsNullOrEmpty(headSql))
             builder.Append(headSql);
@@ -431,22 +431,21 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
         {
             builder.Clear();
             //当有多分表时，有排序，Select字段中，没有完全的排序字段，则需要补全所有排序字段
-            index = 0;
-            foreach (var orderByField in this.OrderByFields)
+            for (int i = 0; i < this.OrderByFields.Count; i++)
             {
+                var orderByField = this.OrderByFields[i];
                 var readerField = orderByField.Field;
                 var fieldName = readerField.Value.ToString();
                 //Select之前的OrderBy，优先使用Select后的ReaderField
                 if (!orderByField.IsReaderField && this.TryFindReaderFieldByValue(this.ReaderFields, fieldName, out var myReaderField))
                     readerField = myReaderField;
                 //OrderBy字段，优先使用SELECT字段别名
-                if (index > 0) builder.Append(',');
+                if (i > 0) builder.Append(',');
                 if (readerField.IsNeedAlias)
                     builder.Append(readerField.AliasName);
                 else builder.Append(fieldName);
                 if (!string.IsNullOrEmpty(orderByField.Suffix))
                     builder.Append(orderByField.Suffix);
-                index++;
             }
             orderBy = $"ORDER BY {builder.ToString()}";
         }
@@ -662,6 +661,7 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
         builder.Clear();
         return sql;
     }
+
     public virtual TableSegment AddTable(Type entityType, TableType tableType, string body, ReusableList<ReaderField> readerFields)
     {
         int tableIndex = this.TableAliasStart + this.Tables.Count;
@@ -2259,7 +2259,31 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
             index++;
         }
     }
-    public virtual void AddVisitedFieldsSqlWithoutAlias(StringBuilder builder, ReaderField readerField, string suffix = null)
+    public virtual void AddFieldsSqlWithoutAlias(Expression fieldsExpr, StringBuilder builder, string suffix = null)
+    {
+        var sqlSegment = this.Visit(new SqlSegment { Expression = fieldsExpr });
+        switch (sqlSegment.SqlType)
+        {
+            case SqlType.ReaderField:
+                var readerField = sqlSegment.Value as ReaderField;
+                this.AddRawSqlWithoutAlias(builder, readerField, suffix);
+                break;
+            case SqlType.ReaderFields:
+                var readerFields = sqlSegment.Value as ReusableList<ReaderField>;
+                for (int i = 0; i < readerFields.Count; i++)
+                {
+                    if (i > 0) builder.Append(',');
+                    this.AddRawSqlWithoutAlias(builder, readerFields[i], suffix);
+                }
+                break;
+            default:
+                builder.Append(this.WrapSql(sqlSegment));
+                if (!string.IsNullOrEmpty(suffix))
+                    builder.Append(suffix);
+                break;
+        }
+    }
+    public virtual void AddRawSqlWithoutAlias(StringBuilder builder, ReaderField readerField, string suffix = null)
     {
         switch (readerField.FieldType)
         {
@@ -2268,17 +2292,15 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
                 for (int i = 0; i < readerFields.Count; i++)
                 {
                     if (i > 0) builder.Append(',');
-                    this.AddVisitedFieldsSqlWithoutAlias(builder, readerFields[i], suffix);
+                    this.AddRawSqlWithoutAlias(builder, readerFields[i]);
                 }
                 break;
             default:
-                var body = readerField.Value.ToString();
                 //CTE表字段是常量/变量/字段名称，都有可能和声明的字段不一致，所以需要获取CTE表的声明字段
-                //body里面的值，是原始的值或是字段名
-                if (readerField.TableSegment != null && readerField.TableSegment.TableType == TableType.CteSelfRef)
-                    body = $"{readerField.TableSegment.AliasName}.{this.OrmProvider.GetFieldName(readerField.TargetMember.Name)}";
-                builder.Append(body);
-                if (suffix != null) builder.Append(suffix);
+                //body里面的值，是原始的值或是字段名               
+                builder.Append(readerField.Value.ToString());
+                if (!string.IsNullOrEmpty(suffix))
+                    builder.Append(suffix);
                 break;
         }
     }

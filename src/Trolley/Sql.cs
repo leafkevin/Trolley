@@ -143,23 +143,6 @@ public static class Sql
     public static ISqlWindowFunction Over() => throw new NotImplementedException();
 
     /// <summary>
-    /// 数据分组后，把字段field的多行数据，用,字符分割拼接在一起，行转列操作，仅支持MySql,Mariadb数据库
-    /// </summary>
-    /// <typeparam name="TFields"></typeparam>
-    /// <param name="fields"></param>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
-    public static IGroupConcat GroupConcat<TFields>(TFields fields) => throw new NotImplementedException();
-    /// <summary>
-    /// 数据分组后，把字段field的多行数据，用separator字符分割拼接在一起，行转列操作，仅支持MySql,Mariadb数据库
-    /// </summary>
-    /// <typeparam name="TFields"></typeparam>
-    /// <param name="fields"></param>
-    /// <param name="separator"></param>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
-    public static IGroupConcat GroupConcat<TFields>(TFields fields, string separator) => throw new NotImplementedException();
-    /// <summary>
     /// 数据分组后，字符串连接，仅支持Postgresql,SqlServer数据库，Postgresql: STRING_AGG (expression, separator [order_by_clause] ) ,Sql Server: STRING_AGG(expression, separator )[WITHIN GROUP(ORDER BY <order_by_expression_list> [ASC|DESC])]
     /// </summary>
     /// <typeparam name="TFields"></typeparam>
@@ -168,7 +151,6 @@ public static class Sql
     /// <returns></returns>
     /// <exception cref="NotImplementedException"></exception>
     public static IStringAgg StringAgg<TFields>(TFields fields, string separator) => throw new NotImplementedException();
-
 }
 
 public interface ISqlWindowFunction
@@ -193,13 +175,6 @@ public interface ISqlWindowFunction
     ISqlWindowFunction PartitionBy<TFields>(TFields fields);
     ISqlWindowFunction OrderBy<TFields>(TFields fields);
     ISqlWindowFunction OrderByDescending<TFields>(TFields fields);
-}
-public interface IGroupConcat
-{
-    IGroupConcat OrderBy<TFields>(TFields fields);
-    IGroupConcat OrderByDescending<TFields>(TFields fields);
-    IGroupConcat Distinct();
-    string ToValue();
 }
 public interface IStringAgg
 {

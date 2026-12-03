@@ -477,8 +477,102 @@ public partial class MySqlProvider : BaseOrmProvider
                     return targetSegment.Change($"IFNULL({targetArgument},{rightArgument})", SqlType.MethodCall);
                 });
                 return true;
-            //TODO: 其他方法的处理
             case "GroupConcat":
+                if (methodInfo.DeclaringType == typeof(MySqlExtensions))
+                {
+                    cacheKey = HashCode.Combine(methodInfo.DeclaringType, methodInfo.GetGenericMethodDefinition());
+                    //.Set(f => new { TotalAmount = f.TotalAmount + x.Values(f.TotalAmount) })
+                    formatter = methodCallSqlFormatterCache.GetOrAdd(cacheKey, key => (visitor, methodCallExpr, deferredOperations) =>
+                    {
+                        var dialectVisitor = visitor as MySqlCreateVisitor;
+                        if (methodCallExpr.Arguments[0] is not MemberExpression memberExpr)
+                            throw new NotSupportedException($"不支持的表达式访问，类型{methodInfo.DeclaringType.FullName}.Values方法，只支持MemberAccess访问，如：.Set(f =&gt; new {{TotalAmount = x.Values(f.TotalAmount)}})");
+                        if (!dialectVisitor.Tables[0].Mapper.TryGetMemberMap(memberExpr.Member.Name, out var memberMapper))
+                            throw new MissingMemberException($"类{dialectVisitor.Tables[0].EntityType.FullName}未找到成员{memberExpr.Member.Name}");
+
+                        //使用别名，一定要先使用，后使用的话，存在表达式计算场景无法解析，如：.Set(f => new { TotalAmount = f.TotalAmount + x.Values(f.TotalAmount) })
+                        var fieldName = this.GetFieldName(memberMapper.FieldName);
+                        //忽略更新别名
+                        if (!dialectVisitor.IsUseSetAlias)
+                            fieldName = $"VALUES({fieldName})";
+                        return new SqlSegment
+                        {
+                            SqlType = SqlType.MethodCall,
+                            MemberMapper = memberMapper,
+                            TargetMember = memberMapper.Member,
+                            MemberName = memberMapper.FieldName,
+                            Value = fieldName
+                        };
+                    });
+                    return true;
+                }
+                break;
+            case "ToValue":
+                if (methodInfo.DeclaringType == typeof(IGroupConcat))
+                {
+                    cacheKey = HashCode.Combine(methodInfo.DeclaringType, methodInfo);
+                    //Sql.GroupConcat(new { a.TenantId, Buyer = a.BuyerId + "-" + b.Name })
+                    //.OrderBy(new { a.BuyerId, a.OrderNo }).OrderByDescending(a.CreatedAt).Distinct().ToValue()
+                    formatter = methodCallSqlFormatterCache.GetOrAdd(cacheKey, key => (visitor, methodCallExpr, deferredOperations) =>
+                    {
+                        var currentExpr = methodCallExpr.Object;
+                        var callStack = new Stack<MethodCallExpression>();
+                        while (currentExpr is MethodCallExpression callExpr)
+                        {
+                            callStack.Push(callExpr);
+                            currentExpr = callExpr.Object;
+                        }
+                        var builder = new StringBuilder();
+                        bool hasOrder = false, hasDistinct = false;
+                        string fieldsSql = null, separator = null, orderBySql = null;
+                        var queryVisitor = visitor as QueryVisitor;
+
+                        while (callStack.TryPop(out methodCallExpr))
+                        {
+                            switch (methodCallExpr.Method.Name)
+                            {
+                                case "GroupConcat":
+                                    queryVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder);
+                                    fieldsSql = builder.ToString();
+                                    builder.Clear();
+                                    if (methodCallExpr.Arguments.Count > 1)
+                                        separator = methodCallExpr.Arguments[1].Evaluate<string>();
+                                    break;
+                                case "OrderBy":
+                                    if (builder.Length > 0) builder.Append(',');
+                                    queryVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder);
+                                    hasOrder = true;
+                                    break;
+                                case "OrderByDescending":
+                                    if (builder.Length > 0) builder.Append(',');
+                                    queryVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder, " DESC");
+                                    hasOrder = true;
+                                    break;
+                                case "Distinct":
+                                    hasDistinct = true;
+                                    break;
+                            }
+                        }
+                        if (hasOrder)
+                            orderBySql = builder.ToString();
+                        builder.Clear();
+                        builder.Append($"GROUP_CONCAT(");
+                        if (hasDistinct) builder.Append("DISTINCT ");
+                        builder.Append(fieldsSql);
+                        if (hasOrder) builder.Append($" ORDER BY {orderBySql}");
+                        if (!string.IsNullOrEmpty(separator))
+                            builder.Append($" SEPARATOR {this.GetQuotedValue(typeof(string), separator)}");
+                        builder.Append(')');
+                        fieldsSql = builder.ToString();
+                        builder.Clear();
+                        return new SqlSegment
+                        {
+                            SqlType = SqlType.MethodCall,
+                            Value = fieldsSql
+                        };
+                    });
+                    return true;
+                }
                 break;
         }
         formatter = null;

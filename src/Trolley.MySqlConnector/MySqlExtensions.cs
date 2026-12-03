@@ -17,6 +17,23 @@ public static class MySqlExtensions
         /// <returns>插入对象原值</returns>
         /// <exception cref="NotImplementedException"></exception>
         public static TField Values<TField>(TField field) => throw new NotImplementedException();
+        /// <summary>
+        /// 数据分组后，把字段field的多行数据，用,字符分割拼接在一起，行转列操作，仅支持MySql,Mariadb数据库
+        /// </summary>
+        /// <typeparam name="TFields"></typeparam>
+        /// <param name="fields"></param>
+        /// <returns></returns>
+        /// <exception cref="NotImplementedException"></exception>
+        public static IGroupConcat GroupConcat<TFields>(TFields fields) => throw new NotImplementedException();
+        /// <summary>
+        /// 数据分组后，把字段field的多行数据，用separator字符分割拼接在一起，行转列操作，仅支持MySql,Mariadb数据库
+        /// </summary>
+        /// <typeparam name="TFields"></typeparam>
+        /// <param name="fields"></param>
+        /// <param name="separator"></param>
+        /// <returns></returns>
+        /// <exception cref="NotImplementedException"></exception>
+        public static IGroupConcat GroupConcat<TFields>(TFields fields, string separator) => throw new NotImplementedException();
     }
     extension(ICreate instance)
     {

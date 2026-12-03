@@ -139,7 +139,6 @@ public class ReaderField
     /// 只需要在最外层select时设置
     /// </summary>
     public Type ReaderType { get; set; }
-    //public Type MappedTargetType { get; set; }
     /// <summary>
     /// 成员访问时是成员名称，临时表、多分表多次包装时也是成员名称
     /// </summary>

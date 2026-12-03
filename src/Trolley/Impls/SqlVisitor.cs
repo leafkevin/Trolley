@@ -728,19 +728,6 @@ public class SqlVisitor : ISqlVisitor
             || declaringType.FullName.StartsWith("Trolley.IGroupingQuery"))
             return this.VisitSqlMethodCall(sqlSegment);
 
-        //TODO: 
-        //sqlSegment.TargetType = methodCallExpr.Type;
-
-        if (methodCallExpr.Method.Name == "ToValue")
-        {
-            if (declaringType.FullName.StartsWith("Trolley.ISqlOver") || declaringType.FullName.StartsWith("Trolley.IPartitionByOver"))
-                return this.VisitOverMethodCall(sqlSegment);
-            else if (declaringType == typeof(IGroupConcat))
-                return this.VisitGroupConcatMethodCall(sqlSegment);
-            else if (declaringType == typeof(IStringAgg))
-                return this.VisitStringAggMethodCall(sqlSegment);
-        }
-
         if (this.OrmProvider.TryGetMethodCallSqlFormatter(methodCallExpr, out var formatter))
             return formatter.Invoke(this, methodCallExpr, sqlSegment.DeferredOperations);
         //如果是Select，并且有参数访问，当作延迟方法调用

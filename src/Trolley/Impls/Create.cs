@@ -269,7 +269,7 @@ public class BulkCreated : DialectProvider, IBulkCreated
         this.Visitor = null;
         return result;
     }
-    #endregion    
+    #endregion
 
     #region ToSql
     public virtual string ToSql(out List<IDbDataParameter> dbParameters)
@@ -298,155 +298,6 @@ public class Created : BulkCreated, ICreated
     {
         base.WithTrailingSql(rawSql);
         return this;
-    }
-    #endregion
-
-    #region Execute
-    public virtual int Execute()
-    {
-        int result = 0;
-        (var isNeedClose, var connection, var command) = this.UseMasterCommand(this.Visitor.Command);
-        switch (this.Visitor.ActionMode)
-        {
-            case ActionMode.Bulk:
-                (var shardingType, var shardingTables, var insertObjs, var bulkCount, var firstSqlSetter,
-                    var loopSqlSetter, _, var readerFields) = this.Visitor.BuildWithBulk(command);
-
-                int index = 0;
-                var builder = new StringBuilder();
-                void TabledExecute(string tableName, IEnumerable insertObjs)
-                {
-                    foreach (var insertObj in insertObjs)
-                    {
-                        loopSqlSetter.Invoke(command.Parameters, builder, this.DbContext, insertObj, index.ToString());
-                        index++;
-                        if (index >= bulkCount)
-                        {
-                            builder.Remove(builder.Length - 1, 1);
-                            this.Initialize(command, builder.ToString());
-
-                            result += command.ExecuteNonQuery();
-                            builder.Clear();
-                            command.Parameters.Clear();
-                            firstSqlSetter.Invoke(command.Parameters, builder, tableName);
-                            index = 0;
-                        }
-                    }
-                }
-                connection.Open();
-                if (shardingType == ShardingTableType.SplitTables)
-                {
-                    var tabledInsertObjs = shardingTables as Dictionary<string, List<object>>;
-                    foreach (var tableName in tabledInsertObjs.Keys)
-                    {
-                        firstSqlSetter.Invoke(command.Parameters, builder, tableName);
-                        var tableParameters = tabledInsertObjs[tableName];
-                        TabledExecute(tableName, tableParameters);
-                    }
-                }
-                else
-                {
-                    var tableName = shardingTables as string;
-                    firstSqlSetter.Invoke(command.Parameters, builder, tableName);
-                    TabledExecute(tableName, insertObjs);
-                }
-                if (index > 0)
-                {
-                    builder.Remove(builder.Length - 1, 1);
-                    this.Initialize(command, builder.ToString());
-                    result += command.ExecuteNonQuery();
-                }
-                builder.Clear();
-                break;
-            default:
-                this.Initialize(command, this.Visitor.BuildSql(out _));
-                connection.Open();
-                result = command.ExecuteNonQuery();
-                break;
-        }
-
-        command.Dispose();
-        if (isNeedClose)
-        {
-            connection.Close();
-            this.Dispose();
-        }
-        this.Visitor.Dispose();
-        this.Visitor = null;
-        return result;
-    }
-    public virtual async Task<int> ExecuteAsync(CancellationToken cancellationToken = default)
-    {
-        int result = 0;
-        (var isNeedClose, var connection, var command) = this.UseMasterCommand(this.Visitor.Command);
-        switch (this.Visitor.ActionMode)
-        {
-            case ActionMode.Bulk:
-                (var shardingType, var shardingTables, var insertObjs, var bulkCount, var firstSqlSetter,
-                    var loopSqlSetter, var tailSql, var readerFields) = this.Visitor.BuildWithBulk(command);
-
-                int index = 0;
-                var builder = new StringBuilder();
-                async Task TabledExecute(string tableName, IEnumerable insertObjs, CancellationToken cancellationToken)
-                {
-                    foreach (var insertObj in insertObjs)
-                    {
-                        loopSqlSetter.Invoke(command.Parameters, builder, this.DbContext, insertObj, index.ToString());
-                        index++;
-                        if (index >= bulkCount)
-                        {
-                            builder.Remove(builder.Length - 1, 1);
-                            this.Initialize(command, builder.ToString());
-
-                            result += await command.ExecuteNonQueryAsync(cancellationToken);
-                            builder.Clear();
-                            command.Parameters.Clear();
-                            firstSqlSetter.Invoke(command.Parameters, builder, tableName);
-                            index = 0;
-                        }
-                    }
-                }
-                await connection.OpenAsync(cancellationToken);
-                if (shardingType == ShardingTableType.SplitTables)
-                {
-                    var tabledInsertObjs = shardingTables as Dictionary<string, List<object>>;
-                    foreach (var tableName in tabledInsertObjs.Keys)
-                    {
-                        firstSqlSetter.Invoke(command.Parameters, builder, tableName);
-                        var tableParameters = tabledInsertObjs[tableName];
-                        await TabledExecute(tableName, tableParameters, cancellationToken);
-                    }
-                }
-                else
-                {
-                    var tableName = shardingTables as string;
-                    firstSqlSetter.Invoke(command.Parameters, builder, tableName);
-                    await TabledExecute(tableName, insertObjs, cancellationToken);
-                }
-                if (index > 0)
-                {
-                    builder.Remove(builder.Length - 1, 1);
-                    this.Initialize(command, builder.ToString());
-                    result += await command.ExecuteNonQueryAsync(cancellationToken);
-                }
-                builder.Clear();
-                break;
-            default:
-                this.Initialize(command, this.Visitor.BuildSql(out _));
-                await connection.OpenAsync(cancellationToken);
-                result = await command.ExecuteNonQueryAsync(cancellationToken);
-                break;
-        }
-
-        await command.DisposeAsync();
-        if (isNeedClose)
-        {
-            await connection.CloseAsync();
-            this.Dispose();
-        }
-        this.Visitor.Dispose();
-        this.Visitor = null;
-        return result;
     }
     #endregion
 
@@ -487,17 +338,7 @@ public class Created : BulkCreated, ICreated
         this.Visitor = null;
         return result;
     }
-    #endregion
-
-    #region ToSql
-    public virtual string ToSql(out List<IDbDataParameter> dbParameters)
-    {
-        var sql = this.BuildSql(this.Visitor, out dbParameters, out _);
-        this.Visitor.Dispose();
-        this.Visitor = null;
-        return sql;
-    }
-    #endregion
+    #endregion     
 }
 public class ContinuedCreate : Created, IContinuedCreate
 {

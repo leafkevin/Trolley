@@ -500,26 +500,39 @@ public class Repository : DialectProvider, IRepository
     #endregion
 
     #region Update
+    public virtual IUpdate Update(Type entityType) => this.ormProvider.NewUpdate(entityType, this.DbContext);
     public virtual IUpdate<TEntity> Update<TEntity>() => this.ormProvider.NewUpdate<TEntity>(this.DbContext);
-    public virtual int Update<TEntity>(object updateObj)
+    public virtual int Update<TEntity>(object updateObj, int bulkCount = 500)
     {
-        (var isNeedClose, var connection, var command) = this.CreateUpdateCommand(typeof(TEntity), updateObj);
-        return this.Execute(isNeedClose, connection, command);
+        var isBulk = updateObj is IEnumerable && updateObj is not string && updateObj is not IDictionary<string, object>;
+        if (isBulk)
+        {
+            var updateObjs = updateObj as IEnumerable;
+            (var isNeedClose, var connection, var command, var commandInitializer)
+                = this.CreateUpdateBulkCommand(typeof(TEntity), updateObjs, bulkCount);
+            return this.UpdateBulk<TEntity>(isNeedClose, connection, command, updateObjs, bulkCount, commandInitializer);
+        }
+        else
+        {
+            (var isNeedClose, var connection, var command) = this.CreateUpdateCommand(typeof(TEntity), updateObj);
+            return this.Execute(isNeedClose, connection, command);
+        }
     }
-    public virtual async Task<int> UpdateAsync<TEntity>(object updateObj, CancellationToken cancellationToken = default)
+    public virtual async Task<int> UpdateAsync<TEntity>(object updateObj, int bulkCount = 500, CancellationToken cancellationToken = default)
     {
-        (var isNeedClose, var connection, var command) = this.CreateUpdateCommand(typeof(TEntity), updateObj);
-        return await this.ExecuteAsync(isNeedClose, connection, command);
-    }
-    public virtual int Update<TEntity>(IEnumerable updateObjs, int bulkCount)
-    {
-        (var isNeedClose, var connection, var command, var commandInitializer) = this.CreateUpdateBulkCommand(typeof(TEntity), updateObjs, bulkCount);
-        return this.UpdateBulk<TEntity>(isNeedClose, connection, command, updateObjs, bulkCount, commandInitializer);
-    }
-    public virtual async Task<int> UpdateAsync<TEntity>(IEnumerable updateObjs, int bulkCount, CancellationToken cancellationToken = default)
-    {
-        (var isNeedClose, var connection, var command, var commandInitializer) = this.CreateUpdateBulkCommand(typeof(TEntity), updateObjs, bulkCount);
-        return await this.UpdateBulkAsync<TEntity>(isNeedClose, connection, command, updateObjs, bulkCount, commandInitializer, cancellationToken);
+        var isBulk = updateObj is IEnumerable && updateObj is not string && updateObj is not IDictionary<string, object>;
+        if (isBulk)
+        {
+            var updateObjs = updateObj as IEnumerable;
+            (var isNeedClose, var connection, var command, var commandInitializer)
+                = this.CreateUpdateBulkCommand(typeof(TEntity), updateObjs, bulkCount);
+            return await this.UpdateBulkAsync<TEntity>(isNeedClose, connection, command, updateObjs, bulkCount, commandInitializer, cancellationToken);
+        }
+        else
+        {
+            (var isNeedClose, var connection, var command) = this.CreateUpdateCommand(typeof(TEntity), updateObj);
+            return await this.ExecuteAsync(isNeedClose, connection, command, cancellationToken);
+        }
     }
     #endregion
 
