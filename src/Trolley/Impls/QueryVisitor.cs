@@ -2259,51 +2259,6 @@ public class QueryVisitor : SqlVisitor, IQueryVisitor
             index++;
         }
     }
-    public virtual void AddFieldsSqlWithoutAlias(Expression fieldsExpr, StringBuilder builder, string suffix = null)
-    {
-        var sqlSegment = this.Visit(new SqlSegment { Expression = fieldsExpr });
-        switch (sqlSegment.SqlType)
-        {
-            case SqlType.ReaderField:
-                var readerField = sqlSegment.Value as ReaderField;
-                this.AddRawSqlWithoutAlias(builder, readerField, suffix);
-                break;
-            case SqlType.ReaderFields:
-                var readerFields = sqlSegment.Value as ReusableList<ReaderField>;
-                for (int i = 0; i < readerFields.Count; i++)
-                {
-                    if (i > 0) builder.Append(',');
-                    this.AddRawSqlWithoutAlias(builder, readerFields[i], suffix);
-                }
-                break;
-            default:
-                builder.Append(this.WrapSql(sqlSegment));
-                if (!string.IsNullOrEmpty(suffix))
-                    builder.Append(suffix);
-                break;
-        }
-    }
-    public virtual void AddRawSqlWithoutAlias(StringBuilder builder, ReaderField readerField, string suffix = null)
-    {
-        switch (readerField.FieldType)
-        {
-            case ReaderFieldType.Entity:
-                var readerFields = readerField.Fields;
-                for (int i = 0; i < readerFields.Count; i++)
-                {
-                    if (i > 0) builder.Append(',');
-                    this.AddRawSqlWithoutAlias(builder, readerFields[i]);
-                }
-                break;
-            default:
-                //CTE表字段是常量/变量/字段名称，都有可能和声明的字段不一致，所以需要获取CTE表的声明字段
-                //body里面的值，是原始的值或是字段名               
-                builder.Append(readerField.Value.ToString());
-                if (!string.IsNullOrEmpty(suffix))
-                    builder.Append(suffix);
-                break;
-        }
-    }
     public virtual bool IsNeedAlias(ReaderField readerField)
     {
         if (this.IsSecondUnion || this.IsCteQuery || this.IsSelectInto) return false;

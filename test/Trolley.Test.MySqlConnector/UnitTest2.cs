@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
+using Trolley.MySqlConnector;
 
 namespace Trolley.Test.MySqlConnector;
 
@@ -3549,33 +3550,25 @@ SELECT a.`Id`,a.`Name`,a.`ParentId`,b.`Url` FROM `myCteTable1` a INNER JOIN `myC
         var repository = this.dbFactory.Create();
         var sql = repository.From<Order>()
             .InnerJoin<User>((a, b) => a.BuyerId == b.Id)
-            .Select((a, b) => new
+            .GroupBy((a, b) => new { a.TenantId, a.BuyerId })
+            .Select((x, a, b) => new
             {
-                Count = Sql.GroupConcat(new { a.TenantId, Buyer = a.BuyerId + "-" + b.Name })
-                    .OrderBy(new { a.BuyerId, a.OrderNo }).OrderByDescending(a.CreatedAt).Distinct().ToValue(),
-                a.Id,
-                a.OrderNo,
-                a.SellerId,
-                a.BuyerId,
-                BuyerName = b.Name,
-                a.TotalAmount
+                x.Grouping,
+                Users = Sql.GroupConcat(new { a.TenantId, a.BuyerId, b.Name }, "-")
+                    .OrderBy(x.Grouping).Distinct().ToValue()
             })
             .ToSql(out _);
-        Assert.AreEqual("SELECT GROUP_CONCAT(DISTINCT a.`TenantId`,CONCAT(CAST(a.`BuyerId` AS CHAR),'-',b.`Name`) ORDER BY a.`BuyerId`,a.`OrderNo`,a.`CreatedAt` DESC) AS `Count`,a.`Id`,a.`OrderNo`,a.`SellerId`,a.`BuyerId`,b.`Name` AS `BuyerName`,a.`TotalAmount` FROM `sys_order` a INNER JOIN `sys_user` b ON a.`BuyerId`=b.`Id`", sql);
+        Assert.AreEqual("SELECT a.`TenantId`,a.`BuyerId`,GROUP_CONCAT(DISTINCT a.`TenantId`,a.`BuyerId`,b.`Name` ORDER BY a.`TenantId`,a.`BuyerId` SEPARATOR '-') AS `Users` FROM `sys_order` a INNER JOIN `sys_user` b ON a.`BuyerId`=b.`Id` GROUP BY a.`TenantId`,a.`BuyerId`", sql);
         await repository.From<Order>()
-           .InnerJoin<User>((a, b) => a.BuyerId == b.Id)
-           .Select((a, b) => new
-           {
-               Count = Sql.GroupConcat(new { a.TenantId, Buyer = a.BuyerId + "-" + b.Name })
-                    .OrderBy(new { a.BuyerId, a.OrderNo }).OrderByDescending(a.CreatedAt).Distinct().ToValue(),
-               a.Id,
-               a.OrderNo,
-               a.SellerId,
-               a.BuyerId,
-               BuyerName = b.Name,
-               a.TotalAmount
-           })
-           .ToListAsync();
+            .InnerJoin<User>((a, b) => a.BuyerId == b.Id)
+            .GroupBy((a, b) => new { a.TenantId, a.BuyerId })
+            .Select((x, a, b) => new
+            {
+                x.Grouping,
+                Users = Sql.GroupConcat(new { a.TenantId, a.BuyerId, b.Name }, "-")
+                    .OrderBy(new { a.TenantId, a.BuyerId }).Distinct().ToValue()
+            })
+            .ToListAsync();
     }
     [Test]
     public async Task SelectAndOrExpr()

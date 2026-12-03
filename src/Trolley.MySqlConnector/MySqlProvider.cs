@@ -525,27 +525,27 @@ public partial class MySqlProvider : BaseOrmProvider
                         var builder = new StringBuilder();
                         bool hasOrder = false, hasDistinct = false;
                         string fieldsSql = null, separator = null, orderBySql = null;
-                        var queryVisitor = visitor as QueryVisitor;
+                        var sqlVisitor = visitor as SqlVisitor;
 
                         while (callStack.TryPop(out methodCallExpr))
                         {
                             switch (methodCallExpr.Method.Name)
                             {
                                 case "GroupConcat":
-                                    queryVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder);
+                                    sqlVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder);
                                     fieldsSql = builder.ToString();
                                     builder.Clear();
                                     if (methodCallExpr.Arguments.Count > 1)
                                         separator = methodCallExpr.Arguments[1].Evaluate<string>();
                                     break;
                                 case "OrderBy":
-                                    if (builder.Length > 0) builder.Append(',');
-                                    queryVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder);
+                                    if (hasOrder) builder.Append(',');
+                                    sqlVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder);
                                     hasOrder = true;
                                     break;
                                 case "OrderByDescending":
-                                    if (builder.Length > 0) builder.Append(',');
-                                    queryVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder, " DESC");
+                                    if (hasOrder) builder.Append(',');
+                                    sqlVisitor.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder, " DESC");
                                     hasOrder = true;
                                     break;
                                 case "Distinct":

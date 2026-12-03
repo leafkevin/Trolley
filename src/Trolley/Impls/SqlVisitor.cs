@@ -87,6 +87,52 @@ public class SqlVisitor : ISqlVisitor
     public string HeadRawSql { get; set; }
     public string TailRawSql { get; set; }
 
+    public virtual void AddFieldsSqlWithoutAlias(Expression fieldsExpr, StringBuilder builder, string suffix = null)
+    {
+        var sqlSegment = this.Visit(new SqlSegment { Expression = fieldsExpr });
+        switch (sqlSegment.SqlType)
+        {
+            case SqlType.ReaderField:
+                var readerField = sqlSegment.Value as ReaderField;
+                this.AddRawSqlWithoutAlias(builder, readerField, suffix);
+                break;
+            case SqlType.ReaderFields:
+                var readerFields = sqlSegment.Value as ReusableList<ReaderField>;
+                for (int i = 0; i < readerFields.Count; i++)
+                {
+                    if (i > 0) builder.Append(',');
+                    this.AddRawSqlWithoutAlias(builder, readerFields[i], suffix);
+                }
+                break;
+            default:
+                builder.Append(this.WrapSql(sqlSegment));
+                if (!string.IsNullOrEmpty(suffix))
+                    builder.Append(suffix);
+                break;
+        }
+    }
+    public virtual void AddRawSqlWithoutAlias(StringBuilder builder, ReaderField readerField, string suffix = null)
+    {
+        switch (readerField.FieldType)
+        {
+            case ReaderFieldType.Entity:
+                var readerFields = readerField.Fields;
+                for (int i = 0; i < readerFields.Count; i++)
+                {
+                    if (i > 0) builder.Append(',');
+                    this.AddRawSqlWithoutAlias(builder, readerFields[i]);
+                }
+                break;
+            default:
+                //CTE表字段是常量/变量/字段名称，都有可能和声明的字段不一致，所以需要获取CTE表的声明字段
+                //body里面的值，是原始的值或是字段名               
+                builder.Append(readerField.Value.ToString());
+                if (!string.IsNullOrEmpty(suffix))
+                    builder.Append(suffix);
+                break;
+        }
+    }
+
     public string BuildShardingTablesSqlByFormat(string formatSql, string jointMark)
     {
         //查询，多分表时，都使用表名替换生成分表sql
@@ -727,6 +773,8 @@ public class SqlVisitor : ISqlVisitor
             || typeof(IQueryBase).IsAssignableFrom(declaringType)
             || declaringType.FullName.StartsWith("Trolley.IGroupingQuery"))
             return this.VisitSqlMethodCall(sqlSegment);
+        if (declaringType == typeof(ISqlWindowFunction))
+            return this.VisitOverMethodCall(sqlSegment);
 
         if (this.OrmProvider.TryGetMethodCallSqlFormatter(methodCallExpr, out var formatter))
             return formatter.Invoke(this, methodCallExpr, sqlSegment.DeferredOperations);
@@ -1076,11 +1124,8 @@ public class SqlVisitor : ISqlVisitor
             case "LongCountDistinct":
                 if (this.IsManyShardingTables)
                     throw new NotSupportedException($"多分表时不支持CountDistinct/LongCountDistinct聚合操作，因为得到的结果是不正确的");
-                if (methodCallExpr.Arguments != null && methodCallExpr.Arguments.Count == 1)
-                {
-                    sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                    sqlSegment.Value = $"COUNT(DISTINCT {sqlSegment.Value})";
-                }
+                sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
+                sqlSegment.Value = $"COUNT(DISTINCT {sqlSegment.Value})";
                 sqlSegment.Change(new ReaderField
                 {
                     FieldType = ReaderFieldType.Expression,
@@ -1107,7 +1152,6 @@ public class SqlVisitor : ISqlVisitor
                     readerFields = [new ReaderField
                     {
                         FieldType = ReaderFieldType.Expression,
-                        ReaderType = methodCallExpr.Type,
                         Value = $"SUM({sqlSegment.Value})",
                         IsAggField = true,
                         IsAvgField = true,
@@ -1115,7 +1159,6 @@ public class SqlVisitor : ISqlVisitor
                     },new ReaderField
                     {
                         FieldType = ReaderFieldType.Expression,
-                        ReaderType = methodCallExpr.Type,
                         Value = $"COUNT({sqlSegment.Value})",
                         IsAggField = true,
                         IsAvgField = true,
@@ -1157,94 +1200,58 @@ public class SqlVisitor : ISqlVisitor
     }
     public virtual SqlSegment VisitOverMethodCall(SqlSegment sqlSegment)
     {
-        var methodCallExpr = sqlSegment.Expression as MethodCallExpression;
-        var currentExpr = methodCallExpr.Object;
+        if (this.IsManyShardingTables)
+            throw new NotSupportedException("多分表场景不支持开窗函数");
+
+        var currentExpr = sqlSegment.Expression;
         var callStack = new Stack<MethodCallExpression>();
         while (currentExpr is MethodCallExpression callExpr)
         {
-            if (callExpr.Type == typeof(Sql))
+            if (callExpr.Method.DeclaringType == typeof(Sql))
                 break;
             callStack.Push(callExpr);
             currentExpr = callExpr.Object;
         }
-        bool hasPartitionBy = false;
-        bool hasOrder = false;
-        bool hasOver = false;
         var builder = new StringBuilder();
-        while (callStack.TryPop(out methodCallExpr))
+        string partitionBy = null, orderBy = null;
+        bool hasPartitionBy = false, hasOrderBy = false;
+
+        while (callStack.TryPop(out var methodCallExpr))
         {
+            if (hasOrderBy && orderBy == null
+                && methodCallExpr.Method.Name != "OrderBy"
+                && methodCallExpr.Method.Name != "OrderByDescending")
+            {
+                orderBy = builder.ToString();
+                builder.Clear();
+            }
             switch (methodCallExpr.Method.Name)
             {
                 case "PartitionBy":
-                    sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                    builder.Append($"PARTITION BY {sqlSegment.Value}");
+                    this.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder);
+                    partitionBy = builder.ToString();
+                    builder.Clear();
                     hasPartitionBy = true;
                     break;
                 case "OrderBy":
-                    sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                    if (hasOrder) builder.Append(',');
-                    else
-                    {
-                        if (hasPartitionBy) builder.Append(' ');
-                        builder.Append("ORDER BY ");
-                    }
-                    if (this.ReaderFields != null && this.ReaderFields.Count > 0)
-                    {
-                        for (int i = 0; i < this.ReaderFields.Count; i++)
-                        {
-                            var readerField = this.ReaderFields[i];
-                            if (i > 0) builder.Append(',');
-                            var fieldName = readerField.Value;
-                            //CTE表字段是常量/变量/字段名称，都有可能和声明的字段不一致，所以需要获取CTE表的声明字段
-                            //body里面的值，是原始的值或是字段名
-                            if (readerField.TableSegment != null && readerField.TableSegment.TableType == TableType.CteSelfRef)
-                                fieldName = $"{readerField.TableSegment.AliasName}.{this.OrmProvider.GetFieldName(readerField.TargetMember.Name)}";
-                            builder.Append(fieldName);
-                        }
-                        this.ReaderFields.Clear();
-                    }
-                    else builder.Append(sqlSegment.Value);
-                    hasOrder = true;
+                    if (hasOrderBy) builder.Append(',');
+                    this.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder);
+                    hasOrderBy = true;
                     break;
                 case "OrderByDescending":
-                    sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                    if (hasOrder) builder.Append(',');
-                    else
-                    {
-                        if (hasPartitionBy) builder.Append(' ');
-                        builder.Append("ORDER BY ");
-                    }
-                    if (this.ReaderFields != null && this.ReaderFields.Count > 0)
-                    {
-                        for (int i = 0; i < this.ReaderFields.Count; i++)
-                        {
-                            var readerField = this.ReaderFields[i];
-                            if (i > 0) builder.Append(',');
-                            var fieldName = readerField.Value;
-                            //CTE表字段是常量/变量/字段名称，都有可能和声明的字段不一致，所以需要获取CTE表的声明字段
-                            //body里面的值，是原始的值或是字段名
-                            if (readerField.TableSegment != null && readerField.TableSegment.TableType == TableType.CteSelfRef)
-                                fieldName = $"{readerField.TableSegment.AliasName}.{this.OrmProvider.GetFieldName(readerField.TargetMember.Name)}";
-                            builder.Append($"{fieldName} DESC");
-                        }
-                        this.ReaderFields.Clear();
-                    }
-                    else builder.Append($"{sqlSegment.Value} DESC");
-                    hasOrder = true;
-                    break;
-                case "Over":
-                    builder.Append($" OVER(");
-                    hasOver = true;
+                    if (hasOrderBy) builder.Append(',');
+                    this.AddFieldsSqlWithoutAlias(methodCallExpr.Arguments[0], builder, " DESC");
+                    hasOrderBy = true;
                     break;
                 case "Rank":
                 case "DenseRank":
                 case "RowNumber":
-                    builder.Insert(0, $"{methodCallExpr.Method.Name.ToUpper()}()");
+                    builder.Append($"{methodCallExpr.Method.Name.ToUpper()}()");
                     break;
                 case "LongRank":
                 case "LongDenseRank":
                 case "LongRowNumber":
-                    builder.Insert(0, $"{methodCallExpr.Method.Name.Replace("Long", "").ToUpper()}()");
+                    builder.Append($"{methodCallExpr.Method.Name.Replace("Long", "").ToUpper()}()");
                     break;
                 case "Count":
                 case "LongCount":
@@ -1252,116 +1259,47 @@ public class SqlVisitor : ISqlVisitor
                     {
                         sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
                         //COUNT有时候是常量*,1等
-                        sqlSegment.Change($"COUNT({sqlSegment.Value})", SqlType.MethodCall);
+                        sqlSegment.Value = $"COUNT({sqlSegment.Value})";
                     }
-                    else sqlSegment.Change("COUNT(1)", SqlType.MethodCall);
-                    sqlSegment.Change(new ReaderField
-                    {
-                        FieldType = ReaderFieldType.Expression,
-                        ReaderType = methodCallExpr.Type,
-                        Value = sqlSegment.Value,
-                        IsAggField = true,
-                        AggFunc = "SUM"
-                    }, SqlType.ReaderField);
+                    else sqlSegment.Value = "COUNT(1)";
+                    builder.Append(sqlSegment.Value.ToString());
                     break;
                 case "CountDistinct":
                 case "LongCountDistinct":
-                    if (this.IsManyShardingTables)
-                        throw new NotSupportedException("在多分表场景下，Over方法不支持CountDistinct/LongCountDistinct方法，返回的结果可能不准确");
-                    if (methodCallExpr.Arguments != null && methodCallExpr.Arguments.Count == 1)
-                    {
-                        sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                        sqlSegment.Change($"COUNT(DISTINCT {sqlSegment.Value})", SqlType.MethodCall);
-                    }
-                    //TODO:已知bug，分表后，count(distinct)，这个聚合结果是不准确的
-                    sqlSegment.Change(new ReaderField
-                    {
-                        FieldType = ReaderFieldType.Expression,
-                        ReaderType = methodCallExpr.Type,
-                        Value = sqlSegment.Value,
-                        IsAggField = true,
-                        AggFunc = "COUNT"
-                    }, SqlType.ReaderField);
+                    sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
+                    builder.Append($"COUNT(DISTINCT {sqlSegment.Value})");
                     break;
                 case "Sum":
                     sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                    sqlSegment.Change(new ReaderField
-                    {
-                        FieldType = ReaderFieldType.Expression,
-                        ReaderType = methodCallExpr.Type,
-                        Value = $"SUM({sqlSegment.Value})",
-                        IsAggField = true,
-                        AggFunc = "SUM"
-                    }, SqlType.ReaderField);
+                    builder.Append($"SUM({sqlSegment.Value})");
                     break;
                 case "Avg":
                     sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                    //优先确定是否是多分表情况，多分表时Value值是两个字段，SUM(...),COUNT(...)，
-                    //最外层SELECT时，捞取IsAvgField=true的字段，再进行SUM(...)/COUNT(...)得到平均值，不是多分表时，直接Value值是AVG(...)
-                    //最外层SELECT时，
-                    ReusableList<ReaderField> readerFields = null;
-                    if (this.IsManyShardingTables)
-                    {
-                        readerFields = [new ReaderField
-                        {
-                            FieldType = ReaderFieldType.Expression,
-                            ReaderType = methodCallExpr.Type,
-                            Value = $"SUM({sqlSegment.Value})",
-                            IsAggField = true,
-                            IsAvgField = true,
-                            AggFunc = "SUM"
-                        },new ReaderField
-                        {
-                            FieldType = ReaderFieldType.Expression,
-                            ReaderType = methodCallExpr.Type,
-                            Value = $"COUNT({sqlSegment.Value})",
-                            IsAggField = true,
-                            IsAvgField = true,
-                            AggFunc = "COUNT"
-                        }];
-                    }
-                    sqlSegment.Change(new ReaderField
-                    {
-                        FieldType = ReaderFieldType.Expression,
-                        ReaderType = methodCallExpr.Type,
-                        Value = $"AVG({sqlSegment.Value})",
-                        IsAggField = true,
-                        IsAvgField = true,
-                        AggFunc = "AVG",
-                        Fields = readerFields
-                    }, SqlType.ReaderField);
+                    builder.Append($"AVG({sqlSegment.Value})");
                     break;
                 case "Max":
                     sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                    sqlSegment.Change(new ReaderField
-                    {
-                        FieldType = ReaderFieldType.Expression,
-                        ReaderType = methodCallExpr.Type,
-                        Value = $"MAX({sqlSegment.Value})",
-                        IsAggField = true,
-                        AggFunc = "MAX"
-                    }, SqlType.ReaderField);
+                    builder.Append($"MAX({sqlSegment.Value})");
                     break;
                 case "Min":
                     sqlSegment = this.Visit(sqlSegment.Next(methodCallExpr.Arguments[0]));
-                    sqlSegment.Change(new ReaderField
-                    {
-                        FieldType = ReaderFieldType.Expression,
-                        ReaderType = methodCallExpr.Type,
-                        Value = $"MIN({sqlSegment.Value})",
-                        IsAggField = true,
-                        AggFunc = "MIN"
-                    }, SqlType.ReaderField);
+                    builder.Append($"MIN({sqlSegment.Value})");
                     break;
             }
         }
-        if (hasOver) builder.Append(')');
+        builder.Append(" OVER(");
+        if (hasPartitionBy)
+            builder.Append($"PARTITION BY {partitionBy}");
+        if (hasOrderBy)
+        {
+            if (hasPartitionBy) builder.Append(' ');
+            builder.Append($"ORDER BY {orderBy}");
+        }
+        builder.Append(')');
         var sql = builder.ToString();
         builder.Clear();
         return sqlSegment.Change(sql, SqlType.Expression);
     }
-    public virtual SqlSegment VisitGroupConcatMethodCall(SqlSegment sqlSegment) => sqlSegment;
-    public virtual SqlSegment VisitStringAggMethodCall(SqlSegment sqlSegment) => sqlSegment;
     /// <summary>
     /// 访问条件表达式，返回SQL字符串和逻辑操作类型
     /// WHERE/JOIN ON/HAVING子句中，条件表达式通常是AND/OR组合的二元表达式，最外层是AND/OR组合的二元表达式
