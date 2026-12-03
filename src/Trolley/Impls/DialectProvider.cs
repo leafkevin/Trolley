@@ -1125,9 +1125,9 @@ public class DialectProvider
                 {
                     if (whereSetters.Count > 0)
                     {
-                        valueSetter = (dbParameters, builder, insertObj, suffix) =>
+                        valueSetter = (dbParameters, builder, updateObj, suffix) =>
                         {
-                            var fieldValue = valueGetter.Invoke(insertObj);
+                            var fieldValue = valueGetter.Invoke(updateObj);
                             builder.Append(" AND ");
                             var parameterName = $"{this.ormProvider.ParameterPrefix}{memberMapper.MemberName}{suffix}";
                             builder.Append($"{this.ormProvider.GetFieldName(memberMapper.FieldName)}={parameterName}");
@@ -1136,9 +1136,9 @@ public class DialectProvider
                     }
                     else
                     {
-                        valueSetter = (dbParameters, builder, insertObj, suffix) =>
+                        valueSetter = (dbParameters, builder, updateObj, suffix) =>
                         {
-                            var fieldValue = valueGetter.Invoke(insertObj);
+                            var fieldValue = valueGetter.Invoke(updateObj);
                             var parameterName = $"{this.ormProvider.ParameterPrefix}{memberMapper.MemberName}{suffix}";
                             builder.Append($"{this.ormProvider.GetFieldName(memberMapper.FieldName)}={parameterName}");
                             dbParameters.Add(this.ormProvider.CreateParameter(parameterName, memberMapper.NativeDbType, fieldValue));
@@ -1150,9 +1150,9 @@ public class DialectProvider
                 {
                     if (valueSetters.Count > 0)
                     {
-                        valueSetter = (dbParameters, builder, insertObj, suffix) =>
+                        valueSetter = (dbParameters, builder, updateObj, suffix) =>
                         {
-                            var fieldValue = valueGetter.Invoke(insertObj);
+                            var fieldValue = valueGetter.Invoke(updateObj);
                             builder.Append(',');
                             var parameterName = $"{this.ormProvider.ParameterPrefix}{memberMapper.MemberName}{suffix}";
                             builder.Append($"{this.ormProvider.GetFieldName(memberMapper.FieldName)}={parameterName}");
@@ -1161,9 +1161,9 @@ public class DialectProvider
                     }
                     else
                     {
-                        valueSetter = (dbParameters, builder, insertObj, suffix) =>
+                        valueSetter = (dbParameters, builder, updateObj, suffix) =>
                         {
-                            var fieldValue = valueGetter.Invoke(insertObj);
+                            var fieldValue = valueGetter.Invoke(updateObj);
                             var parameterName = $"{this.ormProvider.ParameterPrefix}{memberMapper.MemberName}{suffix}";
                             builder.Append($"{this.ormProvider.GetFieldName(memberMapper.FieldName)}={parameterName}");
                             dbParameters.Add(this.ormProvider.CreateParameter(parameterName, memberMapper.NativeDbType, fieldValue));
@@ -1172,9 +1172,9 @@ public class DialectProvider
                     valueSetters.Add(valueSetter);
                 }
             }
-            commandInitializer = (dbParameters, builder, dbContext, insertObj, suffix) =>
+            commandInitializer = (dbParameters, builder, dbContext, updateObj, suffix) =>
             {
-                var dictObj = insertObj as IDictionary<string, object>;
+                var dictObj = updateObj as IDictionary<string, object>;
                 builder.Append($"UPDATE {this.ormProvider.GetTableName(entityMapper.TableName)} SET ");
                 foreach (var valueSetter in valueSetters)
                     valueSetter.Invoke(dbParameters, builder, dictObj, suffix);
@@ -1183,8 +1183,15 @@ public class DialectProvider
                     valueSetter.Invoke(dbParameters, builder, dictObj, suffix);
             };
         }
-        else commandInitializer = RepositoryHelper.BuildTypedBulkCommandInitializer(this.DbContext, entityType, updateObjType, 2, null, null)
-            as Action<IDataParameterCollection, StringBuilder, DbContext, object, string>;
+        else
+        {
+            var typedCommandInitializer = RepositoryHelper.BuildTypedBulkCommandInitializer(this.DbContext, entityType, updateObjType, 2, null, null)
+                as Action<IDataParameterCollection, StringBuilder, DbContext, string, string, object, string>;
+            var entityMapper = this.entityMapProvider.GetEntityMap(entityType);
+            var headSql = $"UPDATE {this.ormProvider.GetTableName(entityMapper.TableName)} SET ";
+            commandInitializer = (dbParameters, builder, dbContext, updateObj, suffix)
+                => typedCommandInitializer.Invoke(dbParameters, builder, dbContext, headSql, ";", updateObj, suffix);
+        }
         return (isNeedClose, connection, command, commandInitializer);
     }
     public int UpdateBulk<TEntity>(bool isNeedClose, ITheaConnection connection, ITheaCommand command, IEnumerable updateObjs,
@@ -1238,7 +1245,6 @@ public class DialectProvider
         await connection.OpenAsync(cancellationToken);
         foreach (var updateObj in updateObjs)
         {
-            if (index > 0) builder.Append(';');
             commandInitializer.Invoke(command.Parameters, builder, this.DbContext, updateObj, index.ToString());
             index++;
 

@@ -918,16 +918,16 @@ public static class RepositoryHelper
             blockBodies.Add(Expression.Assign(typedParameterExpr, Expression.Convert(parameterExpr, parameterType)));
             blockBodies.Add(Expression.Assign(ormProviderExpr, Expression.Property(dbContextExpr, nameof(DbContext.OrmProvider))));
 
-            ParameterExpression whereExpr = null;
+            ParameterExpression whereBuilderExpr = null;
             StringBuilder headSqlBuilder = null;
             if (commandType == 1) headSqlBuilder = new StringBuilder();
             else
             {
-                whereExpr = Expression.Variable(typeof(StringBuilder), "whereBuilder");
-                blockParameters.Add(whereExpr);
+                whereBuilderExpr = Expression.Variable(typeof(StringBuilder), "whereBuilder");
+                blockParameters.Add(whereBuilderExpr);
                 var constructor = typeof(StringBuilder).GetConstructor([typeof(string)]);
                 var newExpr = Expression.New(constructor, Expression.Constant(" WHERE "));
-                blockBodies.Add(Expression.Assign(whereExpr, newExpr));
+                blockBodies.Add(Expression.Assign(whereBuilderExpr, newExpr));
             }
 
             MethodInfo methodInfo = null;
@@ -938,7 +938,7 @@ public static class RepositoryHelper
             var appendMethodInfo = typeof(StringBuilder).GetMethod(nameof(StringBuilder.Append), [typeof(string)]);
             var concatMethodInfo = typeof(string).GetMethod(nameof(string.Concat), [typeof(string), typeof(string)]);
 
-            int index = 0;
+            int index = 0, whereIndex = 0;
             blockBodies.Add(Expression.Call(builderExpr, appendMethodInfo, headSqlExpr));
             foreach (var memberMapper in entityMapper.MemberMaps)
             {
@@ -969,21 +969,25 @@ public static class RepositoryHelper
                     var fieldName = ormProvider.GetFieldName(memberMapper.FieldName);
                     headSqlBuilder.Append(fieldName);
                     blockBodies.Add(Expression.Call(builderExpr, appendMethodInfo, parameterNameExpr));
+                    index++;
                 }
                 else
                 {
                     var setPartExpr = Expression.Constant($"{ormProvider.GetFieldName(memberMapper.FieldName)}=");
                     if (memberMapper.IsKey)
                     {
-                        if (index > 0) blockBodies.Add(Expression.Call(whereExpr, appendMethodInfo, Expression.Constant(" AND ")));
-                        blockBodies.Add(Expression.Call(whereExpr, appendMethodInfo, setPartExpr));
+                        if (whereIndex > 0) blockBodies.Add(Expression.Call(whereBuilderExpr, appendMethodInfo, Expression.Constant(" AND ")));
+                        blockBodies.Add(Expression.Call(whereBuilderExpr, appendMethodInfo, setPartExpr));
+                        blockBodies.Add(Expression.Call(whereBuilderExpr, appendMethodInfo, parameterNameExpr));
+                        whereIndex++;
                     }
                     else
                     {
                         if (index > 0) blockBodies.Add(Expression.Call(builderExpr, appendMethodInfo, Expression.Constant(",")));
                         blockBodies.Add(Expression.Call(builderExpr, appendMethodInfo, setPartExpr));
+                        blockBodies.Add(Expression.Call(builderExpr, appendMethodInfo, parameterNameExpr));
+                        index++;
                     }
-                    blockBodies.Add(Expression.Call(builderExpr, appendMethodInfo, parameterNameExpr));
                 }
 
                 var fieldValueExpr = Expression.Variable(typeof(object), $"{memberMapper.MemberName.ToCamel()}Value");
@@ -993,13 +997,13 @@ public static class RepositoryHelper
                 var parameterValueExpr = Expression.PropertyOrField(typedParameterExpr, memberInfo.Name);
                 AddMemberValueParameter(dbContext, dbParametersExpr, ormProviderExpr, parameterType,
                     parameterNameExpr, parameterValueExpr, memberMapper, blockParameters, blockBodies);
-                index++;
             }
             if (index <= 0) throw new Exception($"没有找到{(commandType == 1 ? "插入" : "更新")}语句");
             if (commandType == 2)
             {
+                if (whereIndex <= 0) throw new Exception($"没有找到Where更新语句");
                 methodInfo = typeof(StringBuilder).GetMethod(nameof(StringBuilder.ToString), Type.EmptyTypes);
-                blockBodies.Add(Expression.Call(builderExpr, methodInfo, Expression.Call(whereExpr, methodInfo)));
+                blockBodies.Add(Expression.Call(builderExpr, appendMethodInfo, Expression.Call(whereBuilderExpr, methodInfo)));
             }
             blockBodies.Add(Expression.Call(builderExpr, appendMethodInfo, tailSqlExpr));
 
@@ -1009,7 +1013,7 @@ public static class RepositoryHelper
                 return (headSql, Expression.Lambda<Action<IDataParameterCollection, StringBuilder, DbContext, string, string, object, string>>(
                 Expression.Block(blockParameters, blockBodies), dbParametersExpr, builderExpr, dbContextExpr, headSqlExpr, tailSqlExpr, parameterExpr, suffixExpr).Compile());
             }
-            else return Expression.Lambda<Action<IDataParameterCollection, StringBuilder, DbContext, string, object, string>>(
+            else return Expression.Lambda<Action<IDataParameterCollection, StringBuilder, DbContext, string, string, object, string>>(
                 Expression.Block(blockParameters, blockBodies), dbParametersExpr, builderExpr, dbContextExpr, headSqlExpr, tailSqlExpr, parameterExpr, suffixExpr).Compile();
         });
     }
