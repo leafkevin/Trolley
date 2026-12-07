@@ -133,8 +133,6 @@ public class UpdateVisitor : SqlVisitor, IUpdateVisitor
                     switch (deferredSegment.Type)
                     {
                         case "SetExpr":
-                            this.VisitSetExpr(deferredSegment.Value as Expression);
-                            break;
                         case "SetFrom":
                             this.VisitSetExpr(deferredSegment.Value as Expression);
                             break;
@@ -900,13 +898,14 @@ public class UpdateVisitor : SqlVisitor, IUpdateVisitor
     public virtual void AddMemberElement(MemberMap memberMapper, object memberValue, bool isEntity = true)
     {
         if (this.FieldsBuilder.Length > 0) this.FieldsBuilder.Append(',');
+        if (this.IsNeedTableAlias) this.FieldsBuilder.Append($"{this.Tables[0].AliasName}.");
         if (memberValue is DBNull || memberValue == null)
         {
             this.FieldsBuilder.Append($"{this.OrmProvider.GetFieldName(memberMapper.FieldName)}=NULL");
             return;
         }
         var fieldValue = isEntity ? ValueEvalutor.EvaluateAndCache(memberValue, memberMapper.Member) : memberValue;
-        var parameterName = this.OrmProvider.ParameterPrefix + memberMapper.MemberName;
+        var parameterName = $"{this.OrmProvider.ParameterPrefix}{this.UserParameterPrefix}{this.DbParameters.Count}";
         if (memberMapper.TypeHandler != null)
             fieldValue = memberMapper.TypeHandler.ToFieldValue(fieldValue);
         else
@@ -933,15 +932,13 @@ public class UpdateVisitor : SqlVisitor, IUpdateVisitor
             return;
 
         if (this.FieldsBuilder.Length > 0) this.FieldsBuilder.Append(',');
+        if (this.IsNeedTableAlias) this.FieldsBuilder.Append($"{this.Tables[0].AliasName}.");
         if (sqlSegment.IsNull)
-        {
             this.FieldsBuilder.Append($"{this.OrmProvider.GetFieldName(memberMapper.FieldName)}=NULL");
-            return;
-        }
-        if (sqlSegment.IsValue)
+        else if (sqlSegment.IsValue)
         {
             var fieldValue = sqlSegment.Value;
-            var parameterName = this.OrmProvider.ParameterPrefix + memberMapper.MemberName;
+            var parameterName = sqlSegment.ParameterName ?? $"{this.OrmProvider.ParameterPrefix}{this.UserParameterPrefix}{this.DbParameters.Count}";
             if (memberMapper.TypeHandler != null)
                 fieldValue = memberMapper.TypeHandler.ToFieldValue(fieldValue);
             else
@@ -960,6 +957,7 @@ public class UpdateVisitor : SqlVisitor, IUpdateVisitor
                 this.ShardingValues[memberMapper.MemberName] = fieldValue;
             }
         }
+        else this.FieldsBuilder.Append($"{this.OrmProvider.GetFieldName(memberMapper.FieldName)}={this.WrapSql(sqlSegment)}");
     }
     public (List<Action<IDataParameterCollection, StringBuilder, IDictionary<string, object>, string>>, List<Action<IDataParameterCollection,
         StringBuilder, IDictionary<string, object>, string>>) BuildDictBulkCommandInitializer(EntityMap entityMapper, IDictionary<string, object> dict)

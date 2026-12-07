@@ -239,7 +239,7 @@ public static class RepositoryHelper
 
     public static Func<IDataParameterCollection, DbContext, object, string> BuildWhereCommandInitializer(DbContext dbContext, Type entityType, object whereObjs, int commandType, bool isUseKey, bool isMultiple, bool isBulk)
     {
-        //commandType: 1 query, 2 exists, 3 delete
+        //commandType: 1 query, 2 exists, 3 delete, 4 update
         Type whereObjType = null;
         bool isDictionary = false;
         if (isBulk)
@@ -953,7 +953,7 @@ public static class RepositoryHelper
                 if (hasIgnoreFields && ignoreFields.Contains(memberMapper.MemberName))
                     continue;
 
-                var parameterName = ormProvider.ParameterPrefix + memberMapper.MemberName;
+                var parameterName = ormProvider.ParameterPrefix + (commandType == 2 && memberMapper.IsKey ? "k" : "") + memberMapper.MemberName;
                 var parameterNameExpr = Expression.Variable(typeof(string), $"paramName{index}");
                 blockParameters.Add(parameterNameExpr);
                 var myParameterNameExpr = Expression.Call(concatMethodInfo, Expression.Constant(parameterName), suffixExpr);

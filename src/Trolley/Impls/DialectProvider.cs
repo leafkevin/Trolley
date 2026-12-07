@@ -920,9 +920,7 @@ public class DialectProvider
             if (index >= bulkCount)
             {
                 builder.Remove(builder.Length - 1, 1);
-                command.CommandText = builder.ToString();
-                this.Initialize(command);
-
+                this.Initialize(command, builder.ToString());
                 result += command.ExecuteNonQuery();
                 builder.Clear();
                 command.Parameters.Clear();
@@ -933,9 +931,7 @@ public class DialectProvider
         if (index > 0)
         {
             builder.Remove(builder.Length - 1, 1);
-            command.CommandText = builder.ToString();
-            this.Initialize(command);
-
+            this.Initialize(command, builder.ToString());
             result += command.ExecuteNonQuery();
             builder.Clear();
             command.Parameters.Clear();
@@ -1203,15 +1199,12 @@ public class DialectProvider
         connection.Open();
         foreach (var updateObj in updateObjs)
         {
-            if (index > 0) builder.Append(';');
             commandInitializer.Invoke(command.Parameters, builder, this.DbContext, updateObj, index.ToString());
             index++;
 
             if (index >= bulkCount)
             {
-                command.CommandText = builder.ToString();
-                this.Initialize(command);
-
+                this.Initialize(command, builder.ToString());
                 result += command.ExecuteNonQuery();
                 builder.Clear();
                 command.Parameters.Clear();
@@ -1220,9 +1213,7 @@ public class DialectProvider
         }
         if (index > 0)
         {
-            command.CommandText = builder.ToString();
-            this.Initialize(command);
-
+            this.Initialize(command, builder.ToString());
             result += command.ExecuteNonQuery();
             builder.Clear();
             command.Parameters.Clear();
@@ -1250,9 +1241,7 @@ public class DialectProvider
 
             if (index >= bulkCount)
             {
-                command.CommandText = builder.ToString();
-                this.Initialize(command);
-
+                this.Initialize(command, builder.ToString());
                 result += await command.ExecuteNonQueryAsync(cancellationToken);
                 builder.Clear();
                 command.Parameters.Clear();
@@ -1261,9 +1250,7 @@ public class DialectProvider
         }
         if (index > 0)
         {
-            command.CommandText = builder.ToString();
-            this.Initialize(command);
-
+            this.Initialize(command, builder.ToString());
             result += await command.ExecuteNonQueryAsync(cancellationToken);
             builder.Clear();
             command.Parameters.Clear();

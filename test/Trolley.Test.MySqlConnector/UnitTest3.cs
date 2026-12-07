@@ -933,7 +933,7 @@ public class UnitTest3 : UnitTestBase
     {
         this.Initialize(1);
         var repository = this.dbFactory.Create();
-        var sql = repository.Update<Order>()
+        var sql1 = repository.Update<Order>()
             .InnerJoin<OrderDetail>((x, y) => x.Id == y.OrderId)
             .Set(x => x.TotalAmount, 200.56)
             .Set((a, b) => new
@@ -943,8 +943,8 @@ public class UnitTest3 : UnitTestBase
             })
             .Where((a, b) => a.BuyerId == 1)
             .ToSql(out _);
-        Assert.AreEqual("UPDATE `sys_order` a INNER JOIN `sys_order_detail` b ON a.`Id`=b.`OrderId` SET a.`TotalAmount`=@TotalAmount,a.`OrderNo`=CONCAT(a.`OrderNo`,'_111'),a.`BuyerId`=NULL WHERE a.`BuyerId`=1", sql);
-        var result = repository.Update<Order>()
+        Assert.AreEqual("UPDATE `sys_order` a INNER JOIN `sys_order_detail` b ON a.`Id`=b.`OrderId` SET a.`TotalAmount`=@TotalAmount,a.`OrderNo`=CONCAT(a.`OrderNo`,'_111'),a.`BuyerId`=NULL WHERE a.`BuyerId`=1", sql1);
+        var result1 = repository.Update<Order>()
             .InnerJoin<OrderDetail>((x, y) => x.Id == y.OrderId)
             .Set(x => x.TotalAmount, 200.56)
             .Set((a, b) => new
@@ -954,7 +954,42 @@ public class UnitTest3 : UnitTestBase
             })
             .Where((a, b) => a.BuyerId == 1)
             .Execute();
-        Assert.Greater(result, 0);
+        Assert.Greater(result1, 0);
+
+        var sql2 = repository.Update<Order>()
+         .InnerJoin<User>((a, b) => a.BuyerId == b.Id)
+         .Set((x, y) => new
+         {
+             ProductCount = 3,
+             TotalAmount = 200.56.ToParameter("@TotalAmount"),
+             OrderNo = x.OrderNo + "-111",
+             BuyerSource = y.SourceType
+         })
+         .Set(x => x.Products, new List<int> { 1, 2, 3 })
+         .Where((a, b) => a.BuyerId == 1)
+         .ToSql(out var parameters);
+        Assert.AreEqual("UPDATE `sys_order` a INNER JOIN `sys_user` b ON a.`BuyerId`=b.`Id` SET a.`ProductCount`=@p0,a.`TotalAmount`=@TotalAmount,a.`OrderNo`=CONCAT(a.`OrderNo`,'-111'),a.`BuyerSource`=b.`SourceType`,a.`Products`=@p2 WHERE a.`BuyerId`=1", sql2);
+        Assert.AreEqual("@p0", parameters[0].ParameterName);
+        Assert.That(parameters[0].Value, Is.TypeOf<int>());
+        Assert.AreEqual("@TotalAmount", parameters[1].ParameterName);
+        Assert.AreEqual(200.56, (double)parameters[1].Value);
+        Assert.AreEqual("@p2", parameters[2].ParameterName);
+        Assert.That(parameters[2].Value, Is.TypeOf<string>());
+        Assert.AreEqual(new JsonTypeHandler().ToFieldValue(new List<int> { 1, 2, 3 }).ToString(), (string)parameters[2].Value);
+
+        var result2 = repository.Update<Order>()
+            .InnerJoin<User>((a, b) => a.BuyerId == b.Id)
+            .Set((x, y) => new
+            {
+                ProductCount = 3,
+                TotalAmount = 200.56.ToParameter("@TotalAmount"),
+                OrderNo = x.OrderNo + "-111",
+                BuyerSource = y.SourceType
+            })
+            .Set(x => x.Products, new List<int> { 1, 2, 3 })
+            .Where((a, b) => a.BuyerId == 1)
+            .Execute();
+        Assert.Greater(result2, 0);
     }
     [Test]
     public async Task Update_InnerJoin_Multi()
@@ -1232,7 +1267,7 @@ public class UnitTest3 : UnitTestBase
         }
     }
     [Test]
-    public void Update_Enum_Fields()
+    public async Task Update_Enum_Fields()
     {
         this.Initialize(1);
         var repository = this.dbFactory.Create();
@@ -1240,26 +1275,41 @@ public class UnitTest3 : UnitTestBase
             .InnerJoin<User>((a, b) => a.BuyerId == b.Id)
             .Set((x, y) => new
             {
-                TotalAmount = 200.56,
+                ProductCount = 3,
+                TotalAmount = 200.56.ToParameter("@TotalAmount"),
                 OrderNo = x.OrderNo + "-111",
                 BuyerSource = y.SourceType
             })
             .Set(x => x.Products, new List<int> { 1, 2, 3 })
             .Where((a, b) => a.BuyerId == 1)
             .ToSql(out var parameters);
-        Assert.AreEqual("UPDATE `sys_order` a INNER JOIN `sys_user` b ON a.`BuyerId`=b.`Id` SET a.`TotalAmount`=@p0,a.`OrderNo`=CONCAT(a.`OrderNo`,'-111'),a.`BuyerSource`=b.`SourceType`,a.`Products`=@Products WHERE a.`BuyerId`=1", sql);
+        Assert.AreEqual("UPDATE `sys_order` a INNER JOIN `sys_user` b ON a.`BuyerId`=b.`Id` SET a.`ProductCount`=@p0,a.`TotalAmount`=@TotalAmount,a.`OrderNo`=CONCAT(a.`OrderNo`,'-111'),a.`BuyerSource`=b.`SourceType`,a.`Products`=@p2 WHERE a.`BuyerId`=1", sql);
         Assert.AreEqual("@p0", parameters[0].ParameterName);
-        Assert.That(parameters[0].Value, Is.TypeOf<double>());
-        Assert.AreEqual(200.56, (double)parameters[0].Value);
-        Assert.AreEqual("@Products", parameters[1].ParameterName);
-        Assert.That(parameters[1].Value, Is.TypeOf<string>());
-        Assert.AreEqual(new JsonTypeHandler().ToFieldValue(new List<int> { 1, 2, 3 }).ToString(), (string)parameters[1].Value);
+        Assert.That(parameters[0].Value, Is.TypeOf<int>());
+        Assert.AreEqual("@TotalAmount", parameters[1].ParameterName);
+        Assert.AreEqual(200.56, (double)parameters[1].Value);
+        Assert.AreEqual("@p2", parameters[2].ParameterName);
+        Assert.That(parameters[2].Value, Is.TypeOf<string>());
+        Assert.AreEqual(new JsonTypeHandler().ToFieldValue(new List<int> { 1, 2, 3 }).ToString(), (string)parameters[2].Value);
+
+        await repository.Update<Order>()
+            .InnerJoin<User>((a, b) => a.BuyerId == b.Id)
+            .Set((x, y) => new
+            {
+                ProductCount = 3,
+                TotalAmount = 200.56.ToParameter("@TotalAmount"),
+                OrderNo = x.OrderNo + "-111",
+                BuyerSource = y.SourceType
+            })
+            .Set(x => x.Products, new List<int> { 1, 2, 3 })
+            .Where((a, b) => a.BuyerId == 1)
+            .ExecuteAsync();
 
         var sql1 = repository.Update<User>()
             .Set(new { Gender = Gender.Male })
             .WhereBy(new { Id = 1 })
             .ToSql(out var parameters1);
-        Assert.AreEqual("UPDATE `sys_user` SET `Gender`=@Gender WHERE `Id`=@kId", sql1);
+        Assert.AreEqual("UPDATE `sys_user` SET `Gender`=@Gender WHERE `Id`=@Id", sql1);
         Assert.AreEqual("@Gender", parameters1[0].ParameterName);
         Assert.That(parameters1[0].Value, Is.TypeOf<string>());
         Assert.AreEqual(Gender.Male.ToString(), (string)parameters1[0].Value);
@@ -1277,7 +1327,7 @@ public class UnitTest3 : UnitTestBase
         var sql3 = repository.Update<User>()
             .Set(new { user.Gender })
             .Set(f => f.Age, 20)
-            .WhereBy(new { Id = 1 })
+            .WhereById(new { Id = 1 })
             .ToSql(out var parameters3);
         Assert.AreEqual("UPDATE `sys_user` SET `Age`=@Age,`Gender`=@Gender WHERE `Id`=@kId", sql3);
         Assert.AreEqual("@Gender", parameters3[1].ParameterName);
