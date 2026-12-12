@@ -3688,7 +3688,8 @@ SELECT a.`Id`,a.`Name`,a.`ParentId`,b.`Url` FROM `myCteTable1` a INNER JOIN `myC
             })
             .ToCreate<User>()
             .ToSql(out var dbParameters);
-        Assert.AreEqual("INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Age`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`)\r\nSELECT a.`Id`+@p0,'3',CONCAT(a.`Name`,'_temp_',a.`Id`),18,2,1,NOW(),1,NOW(),1 FROM `sys_user` a WHERE a.`Id`<3", sql);
+        Assert.AreEqual(@"INSERT INTO `sys_user` (`Id`,`TenantId`,`Name`,`Age`,`CompanyId`,`IsEnabled`,`CreatedAt`,`CreatedBy`,`UpdatedAt`,`UpdatedBy`)
+SELECT a.`Id`+@p0,'3',CONCAT(a.`Name`,'_temp_',CAST(a.`Id` AS CHAR)),18,2,1,NOW(),1,NOW(),1 FROM `sys_user` a WHERE a.`Id`<3", sql);
         Assert.IsNotNull(dbParameters);
         Assert.AreEqual(1, dbParameters.Count);
         Assert.AreEqual(startId, (int)dbParameters[0].Value);
